@@ -1,9 +1,9 @@
 {
-  "version": "0.4.5",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.5/lp-seo-generator-0.4.5.zip",
+  "version": "0.4.6",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.6/lp-seo-generator-0.4.6.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li><strong>Pembersihan otomatis bertahap</strong> setelah update/aktivasi: halaman induk duplikat (<code>Jasa</code>/<code>Website</code>, termasuk <code>jasa-2</code>, <code>website-3</code>) dibersihkan 200 per batch tanpa perlu klik berulang.</li><li>Dashboard Topik per LP, ide AI SILO, support Post dengan URL struktur LP, dan perbaikan duplikat dari v0.4.4 tetap tersedia.</li></ul>"
+  "changelog": "<ul><li>Pembersihan otomatis kini juga menangkap duplikat <code>surakarta-689</code>, <code>surakarta-691</code>, <code>jasa-2</code>, <code>website-3</code>, dll. LP asli tidak pernah dihapus.</li><li>Setelah pembersihan, URL LP diperbaiki otomatis ke struktur hierarkis <code>/jasa/website/&lt;kota&gt;/</code>.</li><li>Tombol <strong>Bersihkan duplikat &amp; perbaiki URL</strong> tersedia di Dashboard dan Daftar LP.</li></ul>"
 }

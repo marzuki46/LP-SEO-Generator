@@ -169,8 +169,8 @@ function lpseo_dashboard() {
     lpseo_stat_card(esc_html('Sudah terbit'), $published);
     lpseo_stat_card(esc_html('Disetujui & terkunci CSP'), $eligible);
     echo '</div>';
-    echo '<p class="lpseo-hint">' . esc_html('Jika daftar LP penuh halaman induk "Jasa"/"Website" duplikat, hapus-duplikat di bawah. Halaman induk yang dipakai LP tetap dipertahankan.') . '</p>';
-    echo '<a class="button" href="' . esc_url(wp_nonce_url(admin_url('admin-post.php?action=lpseo_cleanup_parents'), 'lpseo_cleanup_parents')) . '">' . esc_html('Bersihkan induk duplikat') . '</a>';
+    echo '<p class="lpseo-hint">' . esc_html('Halaman duplikat (Jasa/Website/surakarta-689 dll.) dibersihkan otomatis setelah update. Tombol di bawah bisa dipakai kapan saja; LP asli dan induknya tetap dipertahankan, lalu URL-nya diperbaiki.') . '</p>';
+    echo '<a class="button" href="' . esc_url(wp_nonce_url(admin_url('admin-post.php?action=lpseo_cleanup_parents'), 'lpseo_cleanup_parents')) . '">' . esc_html('Bersihkan duplikat & perbaiki URL') . '</a>';
     $notice_key = 'lpseo_cleanup_notice_' . get_current_user_id();
     $notice = get_transient($notice_key);
     if (is_string($notice)) {
@@ -197,6 +197,8 @@ function lpseo_cleanup_orphan_parents($limit = 200) {
         if (preg_match('/^(?:jasa|website)(?: \d+)?$/', $title)) {
             continue;
         }
+        // Never delete the real LP itself, regardless of its generated slug.
+        $keep[(int) $lp_id] = true;
         $parent = (int) get_post_field('post_parent', (int) $lp_id);
         $guard = 0;
         while ($parent && $guard++ < 5) {
@@ -218,11 +220,11 @@ function lpseo_cleanup_orphan_parents($limit = 200) {
         }
         $slug = isset($page->post_name) ? strtolower(trim($page->post_name)) : '';
         $title = isset($page->post_title) ? strtolower(trim($page->post_title)) : '';
-        // Also catch WP unique-slug suffixes: jasa-2, website-3, etc.
-        if (!preg_match('/^(?:jasa|website)(?:-\d+)?$/', $slug)) {
-            continue;
-        }
-        if (!preg_match('/^(?:jasa|website)(?: \d+)?$/', $title)) {
+        // Catch structural parents and every duplicated child slug such as
+        // surakarta-689, surakarta-691, jasa-2, website-3, ...
+        $structural_title = preg_match('/^(?:jasa|website)(?: \d+)?$/', $title);
+        $duplicate_slug = preg_match('/-\d+$/', $slug) || preg_match('/^(?:jasa|website|surakarta)(?:-\d+)?$/', $slug);
+        if (!$structural_title && !$duplicate_slug) {
             continue;
         }
         if (trim(wp_strip_all_tags((string) $page->post_content)) !== '') {
@@ -235,6 +237,31 @@ function lpseo_cleanup_orphan_parents($limit = 200) {
         }
     }
     return $deleted;
+}
+
+/** Re-apply hierarchical URL (parent chain + slug) to real LPs after cleanup. */
+function lpseo_repair_lp_urls() {
+    $fixed = 0;
+    $lps = get_posts([
+        'post_type' => 'page', 'post_status' => ['draft', 'pending', 'publish', 'private'],
+        'meta_key' => '_lpseo_brief', 'numberposts' => -1, 'suppress_filters' => true,
+    ]);
+    foreach ($lps as $lp) {
+        $title = strtolower(trim((string) $lp->post_title));
+        if (preg_match('/^(?:jasa|website)(?: \d+)?$/', $title)) {
+            continue;
+        }
+        if (get_post_meta($lp->ID, '_lpseo_parent_page', true)) {
+            continue;
+        }
+        $brief = get_post_meta($lp->ID, '_lpseo_brief', true);
+        if (!is_array($brief) || empty($brief['keyword'])) {
+            continue;
+        }
+        lpseo_apply_url_structure($lp->ID, $brief);
+        $fixed++;
+    }
+    return $fixed;
 }
 
 /** Queue an automatic cleanup after activation/update. */
@@ -270,7 +297,8 @@ add_action('admin_post_lpseo_cleanup_parents', function () {
         exit;
     }
     delete_transient('lpseo_cleanup_needed');
-    set_transient('lpseo_cleanup_notice_' . get_current_user_id(), $deleted . ' halaman induk duplikat dihapus. Bersih.', 120);
+    $fixed = lpseo_repair_lp_urls();
+    set_transient('lpseo_cleanup_notice_' . get_current_user_id(), $deleted . ' duplikat dihapus, ' . $fixed . ' URL LP diperbaiki. Bersih.', 120);
     wp_safe_redirect(admin_url('admin.php?page=lpseo-dashboard'));
     exit;
 });

@@ -26,6 +26,7 @@ function lpseo_fields() {
         'amazon_affiliate_tag' => ['Kode afiliasi Amazon khusus LP (opsional)', 'text'],
         'cta' => ['URL CTA manual (dipakai bila sumber URL)', 'url'],
         'pricing_count' => ['Jumlah price card (1–4)', ['1' => '1 kartu', '2' => '2 kartu', '3' => '3 kartu', '4' => '4 kartu']],
+        'theme' => ['Tampilan LP', ['' => 'Ikuti pengaturan', 'light' => 'Terang', 'dark' => 'Gelap']],
         'parent_path' => ['Jalur halaman induk (contoh: jasa/website → /jasa/website/solo/)', 'text'],
         'slug' => ['Slug halaman (contoh: solo)', 'text'],
         'image_prompt' => ['Prompt gambar AI khusus LP (opsional)', 'textarea'],
@@ -62,6 +63,7 @@ add_action('admin_menu', function () {
     add_menu_page('LP SEO Generator', 'LP SEO Generator', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard', 'dashicons-layout');
     add_submenu_page('lpseo-dashboard', 'Dashboard', 'Dashboard', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard');
     add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', 'Daftar Landing Page', 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
+    add_submenu_page('lpseo-dashboard', 'Workspace LP', 'Workspace LP', 'edit_pages', 'lpseo-lp', 'lpseo_lp_dashboard_page');
     add_submenu_page('lpseo-dashboard', 'Topik LP', 'Topik LP', 'edit_pages', 'lpseo-topics', 'lpseo_topics_page');
     add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat Landing Page', 'edit_pages', 'lpseo-create', 'lpseo_wizard_page');
     add_submenu_page('lpseo-dashboard', 'Pengaturan LP SEO', 'Pengaturan', 'manage_options', 'lpseo-settings', 'lpseo_settings_page');
@@ -409,7 +411,7 @@ function lpseo_list_pages() {
             '<td>' . ($approved ? '<span class="lpseo-badge lpseo-badge-ok">' . esc_html('Disetujui') . '</span>' : '<span class="lpseo-badge lpseo-badge-wait">' . esc_html('Menunggu review') . '</span>') . '</td><td>' .
             (lpseo_can_generate_support($page->ID) ? '<span class="lpseo-badge lpseo-badge-ok">' . esc_html('Memenuhi syarat') . '</span>' : '<span class="lpseo-badge lpseo-badge-locked">' . esc_html('Terkunci') . '</span>') . '</td>';
         $lpseo_rev = lpseo_editor_revision($page);
-        echo '<td><a class="button button-small" href="' . esc_url(get_edit_post_link($page->ID, 'raw')) . '">' . esc_html('Buka') . '</a> ';
+        echo '<td><a class="button button-small" href="' . esc_url(lpseo_lp_url($page->ID)) . '">' . esc_html('Buka') . '</a> ';
         if (($brief['offer'] ?? '') !== '') {
             echo '<a class="button button-small button-primary" href="' . esc_url(lpseo_action_url($page, 'generate', $lpseo_rev)) . '">' . esc_html('Generate LP') . '</a> ';
         }
@@ -436,6 +438,12 @@ function lpseo_topics_action_page() {
 }
 
 function lpseo_topics_redirect($lp_id, $message) {
+    $from = isset($_REQUEST['lpseo_from']) && is_string($_REQUEST['lpseo_from']) ? $_REQUEST['lpseo_from'] : '';
+    if ($from === 'lp' && function_exists('lpseo_lp_url') && $lp_id) {
+        set_transient('lpseo_lp_notice_' . get_current_user_id(), $message, 120);
+        wp_safe_redirect(lpseo_lp_url($lp_id, 'silo'));
+        exit;
+    }
     set_transient('lpseo_topics_notice_' . get_current_user_id(), $message, 120);
     wp_safe_redirect(lpseo_topics_url($lp_id));
     exit;
@@ -662,6 +670,7 @@ add_action('admin_init', function () {
             $settings[$field] = isset($input[$field]) && is_string($input[$field]) ? sanitize_text_field($input[$field]) : '';
         }
         $settings['brand'] = isset($input['brand']) && is_string($input['brand']) ? sanitize_text_field($input['brand']) : '';
+        $settings['theme'] = (isset($input['theme']) && $input['theme'] === 'dark') ? 'dark' : 'light';
         $tag = isset($input['amazon_affiliate_tag']) && is_string($input['amazon_affiliate_tag']) ? sanitize_text_field($input['amazon_affiliate_tag']) : '';
         $settings['amazon_affiliate_tag'] = preg_match('/^[A-Za-z0-9_-]*$/', $tag) ? $tag : '';
         foreach (['gemini', 'router'] as $provider) {
@@ -698,6 +707,7 @@ function lpseo_settings_page() {
     settings_fields('lpseo');
     echo '<table class="form-table lpseo-settings-table" role="presentation">';
     $fields = [
+        'theme' => ['Tampilan LP default', ['light' => 'Terang (light)', 'dark' => 'Gelap (dark)']],
         'brand' => ['Brand utama (dipakai LP bila brand khusus kosong)', 'text'],
         'brief' => ['Brief brand global', 'textarea'], 'brands' => ['Brand tersimpan (satu nama per baris)', 'textarea'],
         'gemini_model' => ['Model Gemini', 'text'], 'gemini_key' => ['API key Gemini', 'password'],

@@ -36,7 +36,7 @@ function is_wp_error($value) { return $value instanceof WP_Error; }
 function wp_remote_retrieve_response_code($response) { return $response['status'] ?? 0; }
 function wp_remote_retrieve_body($response) { return $response['body'] ?? ''; }
 function wp_safe_remote_get($url, $args = []) { return ['status' => 0, 'body' => '']; }
-function wp_safe_remote_post($url, $args = []) { return ['status' => 0, 'body' => '']; }
+function wp_safe_remote_post($url, $args = []) { return $GLOBALS['lpseo_fake_response'] ?? ['status' => 0, 'body' => '']; }
 function add_query_arg($args, $url = '') {
     $query = http_build_query($args);
     return $url . (strpos($url, '?') === false ? '?' : '&') . $query;

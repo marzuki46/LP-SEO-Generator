@@ -3,19 +3,35 @@ defined('ABSPATH') || exit;
 
 $lpseo_brief = get_post_meta(get_the_ID(), '_lpseo_brief', true);
 $lpseo_brief = is_array($lpseo_brief) ? $lpseo_brief : [];
+$lpseo_settings = lpseo_settings();
 $lpseo_english = ($lpseo_brief['language'] ?? '') === 'en-US';
 $lpseo_type = isset($lpseo_brief['type']) && is_string($lpseo_brief['type']) ? $lpseo_brief['type'] : 'service';
 $lpseo_category = lpseo_category($lpseo_type);
-$lpseo_settings = lpseo_settings();
 $lpseo_brand = lpseo_brand($lpseo_brief, $lpseo_settings);
 $lpseo_cta = lpseo_resolve_cta($lpseo_brief, $lpseo_settings);
 $lpseo_cta_rel = $lpseo_type === 'amazon' ? ' rel="sponsored noopener" target="_blank"' : '';
+$lpseo_theme = isset($lpseo_brief['theme']) && in_array($lpseo_brief['theme'], ['light', 'dark'], true)
+    ? $lpseo_brief['theme'] : (($lpseo_settings['theme'] ?? 'light') === 'dark' ? 'dark' : 'light');
+$lpseo_lang = ($lpseo_brief['language'] ?? '') !== '' ? $lpseo_brief['language'] : get_bloginfo('language');
 
-// Offer/Penawaran label keyed to first category section.
-$lpseo_offer_section = array_key_first($lpseo_category['sections']);
+$lpseo_str = static function ($v) { return is_string($v) ? trim($v) : ''; };
+$lpseo_facts = isset($lpseo_brief['category_facts']) && is_array($lpseo_brief['category_facts']) ? $lpseo_brief['category_facts'] : [];
+$lpseo_offer = $lpseo_str($lpseo_brief['offer'] ?? '');
+$lpseo_market = $lpseo_str($lpseo_brief['market'] ?? '');
+$lpseo_scope = $lpseo_str($lpseo_facts['scope'] ?? '') !== '' ? $lpseo_str($lpseo_facts['scope'] ?? '') : $lpseo_offer;
+$lpseo_coverage = $lpseo_str($lpseo_facts['coverage'] ?? '') !== '' ? $lpseo_str($lpseo_facts['coverage'] ?? '') : $lpseo_market;
+$lpseo_process = $lpseo_str($lpseo_facts['process'] ?? '');
+
+// Small inline SVG set (no emoji, consistent stroke).
+$lpseo_icon_check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+$lpseo_icon_pin = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+$lpseo_icon_chat = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-7a8 8 0 1 1 18-4Z"/></svg>';
+$lpseo_icon_arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
+
 $lpseo_labels = $lpseo_english
     ? ['service' => 'Offer', 'pricing' => 'Pricing', 'faq' => 'FAQ', 'contact' => 'Contact']
     : ['service' => 'Penawaran', 'pricing' => 'Harga', 'faq' => 'FAQ', 'contact' => 'Hubungi Kami'];
+$lpseo_offer_section = array_key_first($lpseo_category['sections']);
 $lpseo_labels = [$lpseo_offer_section => $lpseo_english ? 'Offer' : 'Penawaran'] + $lpseo_labels;
 
 $lpseo_products = [];
@@ -26,9 +42,6 @@ if ($lpseo_type === 'amazon') {
 }
 
 $lpseo_content = get_the_content();
-$lpseo_lang = ($lpseo_brief['language'] ?? '') !== '' ? $lpseo_brief['language'] : get_bloginfo('language');
-
-// Mini-site nav. Home -> LP. Blog shown only when CSP listing exists (not yet).
 $lpseo_links = [($lpseo_english ? 'Home' : 'Beranda') => get_permalink()];
 foreach ($lpseo_labels as $lpseo_section => $lpseo_label) {
     if (strpos($lpseo_content, 'id="lpseo-' . $lpseo_section . '"') !== false) {
@@ -39,13 +52,12 @@ if ($lpseo_products) {
     $lpseo_links[$lpseo_english ? 'Products' : 'Produk'] = '#lpseo-products';
 }
 
-// Avoid duplicate <title>/canonical from core; plugin emits SEO once.
-// When an active SEO plugin is present, defer title + metadata to it.
 $lpseo_seo_plugin = lpseo_seo_plugin_active();
 if (!$lpseo_seo_plugin) {
     remove_action('wp_head', '_wp_render_title_tag', 1);
 }
-?><!doctype html>
+?>
+<!doctype html>
 <html lang="<?php echo esc_attr($lpseo_lang); ?>">
 <head>
 <meta charset="<?php bloginfo('charset'); ?>">
@@ -53,77 +65,103 @@ if (!$lpseo_seo_plugin) {
 <?php if (!$lpseo_seo_plugin) : ?><title><?php echo esc_html(wp_get_document_title()); ?></title><?php endif; ?>
 <?php wp_head(); ?>
 </head>
-<body <?php body_class('lpseo-document'); ?>>
+<body <?php body_class('lpseo-document lpseo-theme-' . esc_attr($lpseo_theme)); ?>>
 <?php wp_body_open(); ?>
 <a class="lpseo-skip" href="#lpseo-main"><?php echo esc_html($lpseo_english ? 'Skip to content' : 'Lewati ke konten'); ?></a>
 <?php while (have_posts()) : the_post(); ?>
-    <div class="lpseo-page" id="lpseo-main">
-        <nav aria-label="<?php echo esc_attr($lpseo_english ? 'Landing page menu' : 'Menu landing page'); ?>">
-            <?php foreach ($lpseo_links as $lpseo_label => $lpseo_url) : ?>
-                <a href="<?php echo esc_url($lpseo_url); ?>"><?php echo esc_html($lpseo_label); ?></a>
-            <?php endforeach; ?>
-        </nav>
-        <header class="lpseo-lead">
-            <div>
-                <?php if ($lpseo_brand !== '') : ?><p class="lpseo-brand"><?php echo esc_html($lpseo_brand); ?></p><?php endif; ?>
-                <h1><?php the_title(); ?></h1>
-                <?php if (!empty($lpseo_brief['market'])) : ?><p class="lpseo-meta"><?php echo esc_html((string) $lpseo_brief['market']); ?></p><?php endif; ?>
-                <?php if ($lpseo_type === 'amazon') : ?>
-                    <p class="lpseo-disclosure"><?php echo esc_html($lpseo_english ? 'As an Amazon Associate I earn from qualifying purchases.' : 'Sebagai Amazon Associate, saya memperoleh komisi dari pembelian yang memenuhi syarat.'); ?></p>
-                <?php endif; ?>
-                <?php if ($lpseo_cta !== '') : ?>
-                    <p class="lpseo-hero-cta"><a class="lpseo-cta"<?php echo $lpseo_cta_rel; ?> href="<?php echo esc_url($lpseo_cta); ?>"><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?></a></p>
-                <?php endif; ?>
-            </div>
-            <?php
-            if (has_post_thumbnail()) {
-                $lpseo_thumb = get_the_post_thumbnail(get_the_ID(), 'large', ['class' => 'lpseo-cover']);
-                echo $lpseo_thumb ? wp_kses_post($lpseo_thumb) : '';
-            }
-            ?>
-        </header>
-        <main id="lpseo-content">
-            <?php the_content(); ?>
-            <?php
-            if (strpos($lpseo_content, 'lpseo-price-cards') === false) {
-                $lpseo_cards = lpseo_price_cards_html($lpseo_brief);
-                if ($lpseo_cards !== '') {
-                    echo $lpseo_cards; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
-                }
-            }
-            ?>
-            <?php if ($lpseo_products) : ?>
-                <section id="lpseo-products" class="lpseo-section" aria-labelledby="lpseo-products-title">
-                    <h2 id="lpseo-products-title"><?php echo esc_html($lpseo_english ? 'Compare the products' : 'Bandingkan produk'); ?></h2>
-                    <div class="lpseo-products">
-                        <?php foreach ($lpseo_products as $lpseo_product) : ?>
-                            <article>
-                                <h3><?php echo esc_html($lpseo_product['name']); ?></h3>
-                                <p><?php echo esc_html($lpseo_product['facts']); ?></p>
-                                <a class="lpseo-cta" rel="sponsored noopener" target="_blank" href="<?php echo esc_url($lpseo_product['url']); ?>"><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?></a>
-                            </article>
-                        <?php endforeach; ?>
-                    </div>
-                </section>
-            <?php endif; ?>
-        </main>
-        <footer class="lpseo-footer">
-            <div><strong><?php echo esc_html($lpseo_brand); ?></strong>
-                <p><?php echo esc_html($lpseo_brief['keyword'] ?? ''); ?></p>
-            </div>
-            <div>
-                <?php foreach (array_slice($lpseo_links, 1, 3, true) as $lpseo_label => $lpseo_url) : ?>
-                    <p><a href="<?php echo esc_url($lpseo_url); ?>"><?php echo esc_html($lpseo_label); ?></a></p>
-                <?php endforeach; ?>
-            </div>
-            <?php if ($lpseo_cta !== '') : ?>
-                <div><a class="lpseo-cta"<?php echo $lpseo_cta_rel; ?> href="<?php echo esc_url($lpseo_cta); ?>">
-                    <?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?>
-                </a></div>
-            <?php endif; ?>
-            <a class="lpseo-site-home" href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html($lpseo_english ? 'Main website' : 'Situs utama'); ?></a>
-        </footer>
+<div class="lpseo-top">
+  <div class="lpseo-top-inner">
+    <span class="lpseo-wordmark"><?php echo $lpseo_icon_check; ?><?php echo esc_html($lpseo_brand !== '' ? $lpseo_brand : get_bloginfo('name')); ?></span>
+    <nav class="lpseo-nav" aria-label="<?php echo esc_attr($lpseo_english ? 'Landing page menu' : 'Menu landing page'); ?>">
+      <?php foreach ($lpseo_links as $lpseo_label => $lpseo_url) : ?>
+        <a href="<?php echo esc_url($lpseo_url); ?>"><?php echo esc_html($lpseo_label); ?></a>
+      <?php endforeach; ?>
+    </nav>
+    <?php if ($lpseo_cta !== '') : ?>
+      <a class="lpseo-cta" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>>
+        <?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?> <?php echo $lpseo_icon_arrow; ?>
+      </a>
+    <?php endif; ?>
+  </div>
+</div>
+
+<div class="lpseo-page" id="lpseo-main">
+  <header class="lpseo-lead">
+    <div>
+      <p class="lpseo-eyebrow"><?php echo esc_html($lpseo_market !== '' ? $lpseo_market : ($lpseo_english ? 'Local service' : 'Layanan lokal')); ?></p>
+      <h1><?php the_title(); ?></h1>
+      <p class="lpseo-lead-desc"><?php echo esc_html($lpseo_offer !== '' ? $lpseo_offer : $lpseo_str($lpseo_brief['keyword'] ?? '')); ?></p>
+      <?php if ($lpseo_type === 'amazon') : ?>
+        <p class="lpseo-disclosure"><?php echo esc_html($lpseo_english ? 'As an Amazon Associate I earn from qualifying purchases.' : 'Sebagai Amazon Associate, saya memperoleh komisi dari pembelian yang memenuhi syarat.'); ?></p>
+      <?php endif; ?>
+      <div class="lpseo-trust">
+        <?php if ($lpseo_scope !== '') : ?><span><?php echo $lpseo_icon_check; ?><?php echo esc_html($lpseo_english ? 'Clear scope' : 'Lingkup jelas'); ?></span><?php endif; ?>
+        <?php if ($lpseo_coverage !== '') : ?><span><?php echo $lpseo_icon_pin; ?><?php echo esc_html($lpseo_coverage); ?></span><?php endif; ?>
+        <?php if ($lpseo_cta !== '') : ?><span><?php echo $lpseo_icon_chat; ?><?php echo esc_html($lpseo_english ? 'Easy quote request' : 'Mudah minta penawaran'); ?></span><?php endif; ?>
+      </div>
+      <?php if ($lpseo_cta !== '') : ?>
+        <a class="lpseo-cta" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>>
+          <?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?> <?php echo $lpseo_icon_arrow; ?>
+        </a>
+      <?php endif; ?>
     </div>
+    <?php if (has_post_thumbnail()) { echo wp_kses_post(get_the_post_thumbnail(get_the_ID(), 'large', ['class' => 'lpseo-cover'])); } ?>
+  </header>
+
+  <?php if ($lpseo_scope !== '' || $lpseo_coverage !== '' || $lpseo_process !== '') : ?>
+  <section class="lpseo-proof" aria-label="<?php echo esc_attr($lpseo_english ? 'At a glance' : 'Ringkasan layanan'); ?>">
+    <article><?php echo $lpseo_icon_check; ?><div><h3><?php echo esc_html($lpseo_english ? 'Scope' : 'Lingkup'); ?></h3><p><?php echo esc_html($lpseo_scope); ?></p></div></article>
+    <article><?php echo $lpseo_icon_pin; ?><div><h3><?php echo esc_html($lpseo_english ? 'Coverage' : 'Area'); ?></h3><p><?php echo esc_html($lpseo_coverage); ?></p></div></article>
+    <?php if ($lpseo_process !== '') : ?><article><?php echo $lpseo_icon_chat; ?><div><h3><?php echo esc_html($lpseo_english ? 'Process' : 'Proses'); ?></h3><p><?php echo esc_html($lpseo_process); ?></p></div></article><?php endif; ?>
+  </section>
+  <?php endif; ?>
+
+  <main id="lpseo-content">
+    <?php the_content(); ?>
+    <?php
+    if (strpos($lpseo_content, 'lpseo-price-cards') === false) {
+        $lpseo_cards = lpseo_price_cards_html($lpseo_brief);
+        if ($lpseo_cards !== '') { echo $lpseo_cards; }
+    }
+    ?>
+    <?php if ($lpseo_products) : ?>
+      <section id="lpseo-products" class="lpseo-section" aria-labelledby="lpseo-products-title">
+        <h2 id="lpseo-products-title"><?php echo esc_html($lpseo_english ? 'Compare the products' : 'Bandingkan produk'); ?></h2>
+        <div class="lpseo-products">
+          <?php foreach ($lpseo_products as $lpseo_product) : ?>
+            <article><h3><?php echo esc_html($lpseo_product['name']); ?></h3><p><?php echo esc_html($lpseo_product['facts']); ?></p>
+              <a class="lpseo-cta" rel="sponsored noopener" target="_blank" href="<?php echo esc_url($lpseo_product['url']); ?>"><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?></a>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      </section>
+    <?php endif; ?>
+  </main>
+
+  <?php if ($lpseo_cta !== '') : ?>
+  <section class="lpseo-final">
+    <h2><?php echo esc_html($lpseo_english ? 'Ready to get started?' : 'Siap lanjut?'); ?></h2>
+    <p><?php echo esc_html($lpseo_english ? 'Tell us what you need and we will prepare a clear quote.' : 'Ceritakan kebutuhan Anda, kami siapkan penawaran yang jelas.'); ?></p>
+    <a class="lpseo-cta" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>>
+      <?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?> <?php echo $lpseo_icon_arrow; ?>
+    </a>
+  </section>
+  <?php endif; ?>
+
+  <footer class="lpseo-footer">
+    <div><strong><?php echo esc_html($lpseo_brand); ?></strong><p><?php echo esc_html($lpseo_brief['keyword'] ?? ''); ?></p></div>
+    <div>
+      <?php foreach (array_slice($lpseo_links, 1, 3, true) as $lpseo_label => $lpseo_url) : ?>
+        <p><a href="<?php echo esc_url($lpseo_url); ?>"><?php echo esc_html($lpseo_label); ?></a></p>
+      <?php endforeach; ?>
+    </div>
+    <div><a href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html($lpseo_english ? 'Main website' : 'Situs utama'); ?></a></div>
+  </footer>
+</div>
+
+<?php if ($lpseo_cta !== '') : ?>
+<div class="lpseo-sticky"><a class="lpseo-cta" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?></a></div>
+<?php endif; ?>
 <?php endwhile; ?>
 <?php wp_footer(); ?>
 </body>

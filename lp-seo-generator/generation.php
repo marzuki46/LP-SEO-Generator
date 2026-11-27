@@ -74,9 +74,9 @@ function lpseo_ai_request_payload(array $config, $prompt) {
     }
     return [
         'url' => $config['url'],
-        'headers' => ['Authorization' => 'Bearer ' . $config['key'], 'Content-Type' => 'application/json'],
+        'headers' => ['Authorization' => 'Bearer ' . ($config['key'] ?? ''), 'Content-Type' => 'application/json'],
         'body' => [
-            'model' => $config['model'],
+            'model' => $config['model'] ?? '',
             'messages' => [['role' => 'user', 'content' => $prompt]],
         ],
     ];
@@ -106,10 +106,11 @@ function lpseo_ai_request(array $config, $prompt) {
         $code = $status === 429 ? 'rate_limited' : ($status >= 500 ? 'provider_5xx' : 'provider');
         return new WP_Error($code, 'Provider AI merespons HTTP ' . $status . '. Periksa konfigurasi model dan akses API.');
     }
-    $data = json_decode((string) wp_remote_retrieve_body($response), true);
+    $raw = (string) wp_remote_retrieve_body($response);
+    $data = json_decode($raw, true);
     if ($config['provider'] === 'gemini') {
         // Gemini can split output across several parts; concatenate text parts.
-        $parts = $data['candidates'][0]['content']['parts'] ?? null;
+        $parts = is_array($data) ? ($data['candidates'][0]['content']['parts'] ?? null) : null;
         $answer = '';
         if (is_array($parts)) {
             foreach ($parts as $part) {
@@ -118,8 +119,24 @@ function lpseo_ai_request(array $config, $prompt) {
                 }
             }
         }
+    } elseif (strpos($raw, 'data:') !== false) {
+        // 9Router / OpenAI-compatible streams SSE: `data: {...}` per chunk.
+        $answer = '';
+        foreach (preg_split('/\R/', $raw) as $line) {
+            if (strpos($line, 'data:') !== 0) {
+                continue;
+            }
+            $chunk = json_decode(trim(substr($line, 5)), true);
+            if (!is_array($chunk)) {
+                continue;
+            }
+            $piece = $chunk['choices'][0]['delta']['content'] ?? ($chunk['choices'][0]['message']['content'] ?? '');
+            if (is_string($piece)) {
+                $answer .= $piece;
+            }
+        }
     } else {
-        $answer = $data['choices'][0]['message']['content'] ?? '';
+        $answer = is_array($data) ? ($data['choices'][0]['message']['content'] ?? '') : '';
     }
     if (!is_string($answer) || trim($answer) === '') {
         return new WP_Error('format', 'Respons provider tidak berisi teks JSON.');

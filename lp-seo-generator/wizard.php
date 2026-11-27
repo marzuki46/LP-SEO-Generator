@@ -73,6 +73,9 @@ function lpseo_wizard_redirect($step, $lp_id = 0, $message = '') {
 
 function lpseo_wizard_lp() {
     $lp_id = isset($_REQUEST['lp_post_id']) && is_scalar($_REQUEST['lp_post_id']) ? absint($_REQUEST['lp_post_id']) : 0;
+    if (!$lp_id) {
+        $lp_id = (int) get_transient('lpseo_wizard_lp_' . get_current_user_id());
+    }
     $post = $lp_id ? get_post($lp_id) : null;
     if (!$post || $post->post_type !== 'page' || !current_user_can('edit_post', $lp_id)) {
         return null;
@@ -99,13 +102,20 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         lpseo_wizard_redirect(1, 0, 'Gagal membuat halaman.');
     }
     $type = isset($_POST['type']) && in_array($_POST['type'], ['service', 'digital', 'physical', 'amazon'], true) ? $_POST['type'] : 'service';
+    $wizard_settings = lpseo_settings();
+    $provider = 'gemini';
+    if (($wizard_settings['router_model'] ?? '') !== '' && lpseo_api_key('router', $wizard_settings) !== '' && ($wizard_settings['router_url'] ?? '') !== '') {
+        $provider = 'router';
+    } elseif (($wizard_settings['gemini_model'] ?? '') !== '' && lpseo_api_key('gemini', $wizard_settings) !== '') {
+        $provider = 'gemini';
+    }
     $brief = [
         'keyword' => sanitize_text_field($_POST['keyword'] ?? ''),
         'market' => sanitize_text_field($_POST['market'] ?? ''),
         'brand' => sanitize_text_field($_POST['brand'] ?? ''),
         'brand_profile' => sanitize_key($_POST['brand_profile'] ?? ''),
         'offer' => sanitize_textarea_field($_POST['offer'] ?? ''),
-        'type' => $type, 'framework' => 'aida', 'language' => 'id-ID', 'provider' => 'gemini',
+        'type' => $type, 'framework' => 'aida', 'language' => 'id-ID', 'provider' => $provider,
         'cta_source' => isset($_POST['whatsapp_number']) && trim((string) $_POST['whatsapp_number']) !== '' ? 'whatsapp' : 'url',
         'whatsapp_number' => sanitize_text_field($_POST['whatsapp_number'] ?? ''),
         'brand_link' => 'landing', 'cta' => '',
@@ -129,10 +139,19 @@ add_action('admin_post_lpseo_wizard_step1', function () {
     }
 
     $content = lpseo_generate_page($brief, lpseo_settings());
+    $notice = 'LP dibuat dan konten diisi otomatis.';
+    if (is_wp_error($content)) {
+        $notice = 'Provider AI gagal (' . $content->get_error_message() . '). Konten dibuat dari data brief.';
+        $content = lpseo_generate_page($brief, []);
+        $source = 'local';
+    } else {
+        $source = isset($GLOBALS['lpseo_last_generation_source']) ? $GLOBALS['lpseo_last_generation_source'] : 'ai';
+    }
     if (!is_wp_error($content)) {
         wp_update_post(wp_slash(['ID' => $post, 'post_content' => $content]));
+        update_post_meta($post, '_lpseo_generation_source', $source);
     }
-    lpseo_wizard_redirect(2, $post, 'LP dibuat dan konten diisi otomatis.');
+    lpseo_wizard_redirect(2, $post, $notice);
 });
 
 /* Step 2: approve + publish + generate topics. */
@@ -142,6 +161,7 @@ add_action('admin_post_lpseo_wizard_step2', function () {
         lpseo_wizard_redirect(1, 0, 'LP tidak ditemukan.');
     }
     check_admin_referer(lpseo_wizard_nonce(2, $post->ID));
+    set_transient('lpseo_wizard_lp_' . get_current_user_id(), (int) $post->ID, HOUR_IN_SECONDS);
     $brief = get_post_meta($post->ID, '_lpseo_brief', true);
     $brief = is_array($brief) ? $brief : [];
     wp_update_post(wp_slash(['ID' => $post->ID, 'post_status' => 'publish']));
@@ -175,20 +195,56 @@ add_action('admin_post_lpseo_wizard_step3', function () {
     $brief = is_array($brief) ? $brief : [];
     $topics = get_post_meta($post->ID, '_lpseo_topics', true);
     $topics = is_array($topics) ? array_values($topics) : [];
-    $made = 0;
-    foreach ($topics as $index => $topic) {
-        $draft = lpseo_support_article_or_local($post->ID, $brief, is_array($topic) ? $topic : []);
-        if (!is_wp_error($draft)) {
-            $made++;
-            if (is_array($topic)) {
-                $topic['status'] = 'used';
-                $topic['draft_id'] = (int) $draft;
-                $topics[$index] = $topic;
-            }
+    // One AI call per request to respect PHP max_execution_time.
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(120);
+    }
+    $start = isset($_REQUEST['topic_index']) && is_scalar($_REQUEST['topic_index']) ? absint($_REQUEST['topic_index']) : 0;
+    $index = -1;
+    $topic = null;
+    for ($i = $start, $n = count($topics); $i < $n; $i++) {
+        if (is_array($topics[$i]) && ($topics[$i]['status'] ?? '') !== 'used') {
+            $index = $i;
+            $topic = $topics[$i];
+            break;
         }
     }
+    if ($index === -1) {
+        delete_transient('lpseo_wizard_lp_' . get_current_user_id());
+        lpseo_wizard_redirect(4, $post->ID, count($topics) . ' artikel siap.');
+    }
+
+    $draft = lpseo_support_article_or_local($post->ID, $brief, $topic);
+    if (is_wp_error($draft)) {
+        // Skip this topic and continue with the next one.
+        $next = $index + 1;
+        $url = wp_nonce_url(add_query_arg([
+            'action' => 'lpseo_wizard_step3', 'lp_post_id' => $post->ID, 'topic_index' => $next,
+        ], admin_url('admin-post.php')), lpseo_wizard_nonce(3, $post->ID));
+        wp_safe_redirect($url);
+        exit;
+    }
+    $topic['status'] = 'used';
+    $topic['draft_id'] = (int) $draft;
+    $topics[$index] = $topic;
     update_post_meta($post->ID, '_lpseo_topics', $topics);
-    lpseo_wizard_redirect(4, $post->ID, $made . ' draf artikel dibuat.');
+
+    $next = $index + 1;
+    $remaining = 0;
+    foreach ($topics as $item) {
+        if (is_array($item) && ($item['status'] ?? '') !== 'used') {
+            $remaining++;
+        }
+    }
+    if ($remaining > 0 && $next < count($topics)) {
+        $url = wp_nonce_url(add_query_arg([
+            'action' => 'lpseo_wizard_step3', 'lp_post_id' => $post->ID, 'topic_index' => $next,
+        ], admin_url('admin-post.php')), lpseo_wizard_nonce(3, $post->ID));
+        wp_safe_redirect($url);
+        exit;
+    }
+    delete_transient('lpseo_wizard_lp_' . get_current_user_id());
+    lpseo_wizard_redirect(4, $post->ID, count($topics) . ' draf artikel dibuat.');
 });
 
 /** Wizard screen. */

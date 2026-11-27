@@ -83,6 +83,17 @@ final class LpseoUnitTest extends TestCase
         self::assertSame('', lpseo_image_mime('not an image'));
     }
 
+    public function testRouterSseResponseIsParsed(): void
+    {
+        $GLOBALS['lpseo_fake_response'] = [
+            'status' => 200,
+            'body' => "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\ndata: [DONE]",
+        ];
+        $result = lpseo_ai_request(['provider' => 'router', 'url' => 'https://example.test/v1/chat/completions'], 'prompt');
+        unset($GLOBALS['lpseo_fake_response']);
+        self::assertSame('Hello', $result);
+    }
+
     public function testLocalDraftHasContentWithoutProvider(): void
     {
         $html = lpseo_generate_page([

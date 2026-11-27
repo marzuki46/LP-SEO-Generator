@@ -1,9 +1,9 @@
 {
-  "version": "0.4.11",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.11/lp-seo-generator-0.4.11.zip",
+  "version": "0.4.15",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.15/lp-seo-generator-0.4.15.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Perbaikan alur 4 langkah: permalink hierarkis otomatis, flush rewrite saat generate, judul topik lebih rapi, nomor WhatsApp dinormalisasi ke kode negara.</li><li>Setup lokal otomatis mengatur permalink /%postname%/.</li></ul>"
+  "changelog": "<ul><li>Perbaikan lanjut-generate artikel SILO: LP ID disimpan di transient sehingga saat token/redirect tidak menghilangkan konteks LP.</li><li>Parser SSE 9Router, desain LP ui-ux-pro-max, theme switch, dan Workspace LP tetap tersedia.</li></ul>"
 }

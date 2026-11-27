@@ -11,18 +11,29 @@ Setiap produk/perubahan **harus punya test dulu**. Urutan sebelum rilis:
 
 ## Opsi install WordPress untuk testing
 
-### A. Lokal Windows (tanpa Docker, mesin ini)
-- Pakai **Laragon** atau **XAMPP** (PHP 8.1/8.2 + MySQL/MariaDB).
-- Install **WP-CLI** (`wp-cli.phar`), lalu:
-  ```powershell
-  wp core download --path=C:\wordpress-test
-  wp config create --path=C:\wordpress-test --dbname=lpseo_test --dbuser=root --dbpass=
-  wp db create --path=C:\wordpress-test
-  wp core install --path=C:\wordpress-test --url=http://lpseo.test --title="LP Test" --admin_user=admin --admin_password=admin --admin_email=test@lpseo.test
-  wp plugin install D:\Program Marzuki\Plugin\LP SEO Generator\lp-seo-generator --activate --path=C:\wordpress-test
-  ```
-- Aktifkan debug: `wp config set WP_DEBUG true --raw --path=C:\wordpress-test`.
-- **Jangan pernah pakai DB/produksi** untuk testing.
+### A. Lokal Windows — **Herd + SQLite** (mesin ini, tanpa MySQL/Docker)
+Standar: folder `C:\Users\acer\Herd\wordpress`, URL **`http://wordpress.test`**, login **`admin` / `admin`**.
+Herd menyediakan nginx + PHP; **MySQL Herd memerlukan Pro**, jadi WP memakai **SQLite Database Integration** (`wp-content/db.php`) dengan file DB di **`C:\Users\acer\Herd\wordpress-db\wordpress.sqlite`** (di luar web root).
+
+Cara paling cepat (idempoten, bisa dijalankan ulang):
+```powershell
+cd "D:\Program Marzuki\Plugin\LP SEO Generator"
+.\scripts\setup-wordpress.ps1
+```
+Skrip: pasang plugin SQLite + drop-in `db.php`, tambah `DB_PATH`, unduh WP-CLI, install WP, salin + aktifkan `lp-seo-generator`.
+
+Cek manual:
+```powershell
+herd status
+php wp-cli.phar core is-installed --path=C:\Users\acer\Herd\wordpress
+php wp-cli.phar plugin list --path=C:\Users\acer\Herd\wordpress --fields=name,status
+curl.exe -s -o NUL -w "%{http_code}" http://wordpress.test/
+```
+Buka **http://wordpress.test/wp-admin** (`admin`/`admin`). Reset data: hapus `C:\Users\acer\Herd\wordpress-db\wordpress.sqlite` lalu jalankan ulang skrip.
+
+> Catatan: mengaktifkan SQLite membuat DB **baru dan kosong**; tidak memigrasi DB MySQL lama. Ini memang yang diinginkan untuk testing.
+
+**Jangan pernah pakai DB/produksi** (`bagiin.my.id`) untuk testing.
 
 ### B. WordPress resmi + Docker (disarankan untuk CI/staging)
 Repo sudah punya `.wp-env.json`:

@@ -12,6 +12,9 @@ WordPress plugin: generate + review local SEO landing pages (Jasa / Produk digit
 ### `version.json`
 `version` (semver), `package` (HTTPS ZIP), `homepage`, `requires`, `requires_php`, `tested`, `changelog`. Plugin reads via GitHub Contents API + raw + CDN mirrors, HTTPS, cached, sanitized. Optional `LPSEO_GITHUB_TOKEN` (env/constant) for private repos; never stored.
 
+## Local WordPress for testing
+Herd (nginx + PHP) + SQLite Database Integration — tidak butuh MySQL/Docker. Jalankan `.\scripts\setup-wordpress.ps1` dari repo ini. WordPress tersedia di **http://wordpress.test** dengan login **admin / admin**; DB SQLite di `C:\Users\acer\Herd\wordpress-db\wordpress.sqlite`. Details: `TESTING.md`.
+
 ## Development / verification (PHP 7.4 baseline)
 ```powershell
 Get-ChildItem lp-seo-generator -Recurse -Filter *.php | ForEach-Object { php -l $_.FullName; if ($LASTEXITCODE) { throw 'PHP lint failed' } }

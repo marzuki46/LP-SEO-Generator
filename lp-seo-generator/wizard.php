@@ -1,0 +1,277 @@
+<?php
+/**
+ * Guided LP wizard: 4 short steps, minimal thinking for the user.
+ * Step 1 data -> Step 2 generate LP -> Step 3 approve & topics -> Step 4 articles & done.
+ */
+defined('ABSPATH') || exit;
+
+/** Fallback article copy when no AI provider is configured. */
+function lpseo_support_local_article(array $brief, array $topic) {
+    $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
+    $keyword = $str($topic['keyword'] ?? '');
+    $title = $str($topic['title'] ?? '') !== '' ? $str($topic['title'] ?? '') : $keyword;
+    $market = $str($brief['market'] ?? '');
+    $offer = $str($brief['offer'] ?? '');
+    $brand = lpseo_brand($brief, lpseo_settings());
+    $intro = $offer !== '' ? $offer : 'Panduan singkat seputar ' . $keyword . '.';
+    if ($market !== '') {
+        $intro .= ' Fokus area: ' . $market . '.';
+    }
+    return [
+        'title' => $title,
+        'intro' => $intro,
+        'sections' => [
+            ['heading' => 'Hal yang perlu diketahui', 'paragraphs' => [$intro]],
+            ['heading' => 'Cara memilih', 'paragraphs' => ['Sesuaikan kebutuhan Anda dengan data yang tersedia di halaman utama.']],
+        ],
+        'conclusion' => 'Untuk penawaran dan detail lebih lanjut, silakan hubungi ' . ($brand !== '' ? $brand : 'kami') . '.',
+    ];
+}
+
+/** Make support generation work without a provider. */
+function lpseo_support_article_or_local($lp_id, array $brief, array $topic) {
+    $result = lpseo_generate_support_article($lp_id, $brief, lpseo_settings(), $topic);
+    if (!is_wp_error($result)) {
+        return $result;
+    }
+    if (!lpseo_can_generate_support($lp_id)) {
+        return $result;
+    }
+    $article = lpseo_support_local_article($brief, $topic);
+    $brand = lpseo_brand($brief, lpseo_settings());
+    $brand_url = ($brief['brand_link'] ?? 'landing') === 'root' ? home_url('/') : get_permalink((int) $lp_id);
+    $content = lpseo_support_render($article, $brand_url, $brand);
+    $post_id = wp_insert_post(wp_slash([
+        'post_type' => 'post', 'post_status' => 'draft',
+        'post_title' => $article['title'], 'post_content' => $content,
+    ]), true);
+    if (is_wp_error($post_id)) {
+        return $post_id;
+    }
+    update_post_meta($post_id, '_lpseo_support_topic', [
+        'funnel' => $topic['funnel'] ?? 'tofu', 'keyword' => $topic['keyword'] ?? '', 'lp_post_id' => (int) $lp_id,
+    ]);
+    update_post_meta($post_id, '_lpseo_lp_post_id', (int) $lp_id);
+    return (int) $post_id;
+}
+
+function lpseo_wizard_url($step, $lp_id = 0, $message = '') {
+    $args = ['page' => 'lpseo-create', 'step' => (int) $step];
+    if ($lp_id) {
+        $args['lp_post_id'] = (int) $lp_id;
+    }
+    if ($message !== '') {
+        $args['lpseo_msg'] = $message;
+    }
+    return add_query_arg($args, admin_url('admin.php'));
+}
+
+function lpseo_wizard_redirect($step, $lp_id = 0, $message = '') {
+    wp_safe_redirect(lpseo_wizard_url($step, $lp_id, $message));
+    exit;
+}
+
+function lpseo_wizard_lp() {
+    $lp_id = isset($_REQUEST['lp_post_id']) && is_scalar($_REQUEST['lp_post_id']) ? absint($_REQUEST['lp_post_id']) : 0;
+    $post = $lp_id ? get_post($lp_id) : null;
+    if (!$post || $post->post_type !== 'page' || !current_user_can('edit_post', $lp_id)) {
+        return null;
+    }
+    return $post;
+}
+
+function lpseo_wizard_nonce($step, $lp_id = 0) {
+    return 'lpseo_wizard_' . $step . '_' . $lp_id;
+}
+
+/* Step 1: create LP page + content. */
+add_action('admin_post_lpseo_wizard_step1', function () {
+    if (!current_user_can('edit_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    check_admin_referer(lpseo_wizard_nonce(1));
+    $post = wp_insert_post(wp_slash([
+        'post_type' => 'page', 'post_status' => 'draft',
+        'post_title' => isset($_POST['keyword']) && is_string($_POST['keyword']) && trim($_POST['keyword']) !== ''
+            ? sanitize_text_field($_POST['keyword']) : 'Landing Page Baru',
+    ]), true);
+    if (is_wp_error($post)) {
+        lpseo_wizard_redirect(1, 0, 'Gagal membuat halaman.');
+    }
+    $type = isset($_POST['type']) && in_array($_POST['type'], ['service', 'digital', 'physical', 'amazon'], true) ? $_POST['type'] : 'service';
+    $brief = [
+        'keyword' => sanitize_text_field($_POST['keyword'] ?? ''),
+        'market' => sanitize_text_field($_POST['market'] ?? ''),
+        'brand' => sanitize_text_field($_POST['brand'] ?? ''),
+        'brand_profile' => sanitize_key($_POST['brand_profile'] ?? ''),
+        'offer' => sanitize_textarea_field($_POST['offer'] ?? ''),
+        'type' => $type, 'framework' => 'aida', 'language' => 'id-ID', 'provider' => 'gemini',
+        'cta_source' => isset($_POST['whatsapp_number']) && trim((string) $_POST['whatsapp_number']) !== '' ? 'whatsapp' : 'url',
+        'whatsapp_number' => sanitize_text_field($_POST['whatsapp_number'] ?? ''),
+        'brand_link' => 'landing', 'cta' => '',
+        'pricing_count' => isset($_POST['pricing_count']) ? sanitize_text_field($_POST['pricing_count']) : '0',
+        'parent_path' => 'jasa/website', 'slug' => sanitize_title($_POST['market'] ?? ''),
+    ];
+    $cards = absint($brief['pricing_count']);
+    if ($cards > 4) {
+        $cards = 4;
+    }
+    for ($i = 1; $i <= $cards; $i++) {
+        $brief['price_' . $i . '_title'] = 'Paket ' . $i;
+        $brief['price_' . $i . '_price'] = 'Hubungi kami';
+        $brief['price_' . $i . '_desc'] = 'Penawaran paket ' . $i;
+        $brief['price_' . $i . '_features'] = 'Detail mengikuti kebutuhan';
+    }
+    update_post_meta($post, '_lpseo_brief', wp_slash($brief));
+    lpseo_apply_url_structure($post, $brief);
+    if (function_exists('flush_rewrite_rules')) {
+        flush_rewrite_rules(false);
+    }
+
+    $content = lpseo_generate_page($brief, lpseo_settings());
+    if (!is_wp_error($content)) {
+        wp_update_post(wp_slash(['ID' => $post, 'post_content' => $content]));
+    }
+    lpseo_wizard_redirect(2, $post, 'LP dibuat dan konten diisi otomatis.');
+});
+
+/* Step 2: approve + publish + generate topics. */
+add_action('admin_post_lpseo_wizard_step2', function () {
+    $post = lpseo_wizard_lp();
+    if (!$post) {
+        lpseo_wizard_redirect(1, 0, 'LP tidak ditemukan.');
+    }
+    check_admin_referer(lpseo_wizard_nonce(2, $post->ID));
+    $brief = get_post_meta($post->ID, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    wp_update_post(wp_slash(['ID' => $post->ID, 'post_status' => 'publish']));
+    $revision = lpseo_readiness($post->ID);
+    if ($revision === '') {
+        lpseo_wizard_redirect(2, $post->ID, 'LP belum lengkap. Kembali ke editor.');
+    }
+    update_post_meta($post->ID, '_lpseo_approval', [
+        'revision' => $revision, 'user_id' => get_current_user_id(), 'approved_at' => gmdate('c'), 'note' => 'Wizard',
+    ]);
+    lpseo_record_audit($post->ID, 'approved', $revision, 'Wizard');
+    if (function_exists('flush_rewrite_rules')) {
+        flush_rewrite_rules(false);
+    }
+    $topics = lpseo_generate_topics($post->ID, $brief, lpseo_settings());
+    if (is_wp_error($topics)) {
+        $topics = lpseo_support_topics($brief, $post->ID);
+    }
+    update_post_meta($post->ID, '_lpseo_topics', $topics);
+    lpseo_wizard_redirect(3, $post->ID, 'LP disetujui, diterbitkan, dan topik dibuat.');
+});
+
+/* Step 3: create all article drafts. */
+add_action('admin_post_lpseo_wizard_step3', function () {
+    $post = lpseo_wizard_lp();
+    if (!$post) {
+        lpseo_wizard_redirect(1, 0, 'LP tidak ditemukan.');
+    }
+    check_admin_referer(lpseo_wizard_nonce(3, $post->ID));
+    $brief = get_post_meta($post->ID, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    $topics = get_post_meta($post->ID, '_lpseo_topics', true);
+    $topics = is_array($topics) ? array_values($topics) : [];
+    $made = 0;
+    foreach ($topics as $index => $topic) {
+        $draft = lpseo_support_article_or_local($post->ID, $brief, is_array($topic) ? $topic : []);
+        if (!is_wp_error($draft)) {
+            $made++;
+            if (is_array($topic)) {
+                $topic['status'] = 'used';
+                $topic['draft_id'] = (int) $draft;
+                $topics[$index] = $topic;
+            }
+        }
+    }
+    update_post_meta($post->ID, '_lpseo_topics', $topics);
+    lpseo_wizard_redirect(4, $post->ID, $made . ' draf artikel dibuat.');
+});
+
+/** Wizard screen. */
+function lpseo_wizard_page() {
+    if (!current_user_can('edit_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    $settings = lpseo_settings();
+    $step = isset($_GET['step']) ? absint($_GET['step']) : 1;
+    if ($step < 1 || $step > 4) {
+        $step = 1;
+    }
+    $lp = lpseo_wizard_lp();
+    if ($step > 1 && !$lp) {
+        $step = 1;
+    }
+    echo '<div class="wrap lpseo-admin lpseo-wizard">';
+    echo '<h1>Buat Landing Page — Panduan 4 Langkah</h1>';
+    echo '<p class="lpseo-hint">Isi minimum, lalu klik tombol lanjut. AI yang menulis copy LP, topik, dan artikel.</p>';
+    echo '<ol class="lpseo-steps"><li class="' . ($step === 1 ? 'current' : 'done') . '">Data</li>' .
+        '<li class="' . ($step === 2 ? 'current' : ($step > 2 ? 'done' : '')) . '">Generate LP</li>' .
+        '<li class="' . ($step === 3 ? 'current' : ($step > 3 ? 'done' : '')) . '">Setujui & topik</li>' .
+        '<li class="' . ($step === 4 ? 'current' : '') . '">Artikel & selesai</li></ol>';
+    $message = isset($_GET['lpseo_msg']) && is_string($_GET['lpseo_msg']) ? sanitize_text_field($_GET['lpseo_msg']) : '';
+    if ($message !== '') {
+        echo '<p role="status" class="lpseo-notice">' . esc_html($message) . '</p>';
+    }
+
+    if ($step === 1) {
+        $brands = ['' => 'Gunakan brand utama'] + (isset($settings['brands']) && is_array($settings['brands']) ? $settings['brands'] : []);
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="lpseo-wizard-form">';
+        echo '<input type="hidden" name="action" value="lpseo_wizard_step1">';
+        wp_nonce_field(lpseo_wizard_nonce(1));
+        echo '<p><label>Brand <select name="brand_profile">';
+        foreach ($brands as $key => $label) {
+            echo '<option value="' . esc_attr($key) . '">' . esc_html($label) . '</option>';
+        }
+        echo '</select></label></p>';
+        echo '<p><label>Keyword target <input type="text" name="keyword" class="regular-text" required placeholder="jasa pembuatan website di Solo"></label></p>';
+        echo '<p><label>Kota <input type="text" name="market" class="regular-text" required placeholder="Solo"></label></p>';
+        echo '<p><label>Jenis <select name="type"><option value="service">Jasa</option><option value="digital">Produk digital</option><option value="physical">Produk fisik</option><option value="amazon">Amazon</option></select></label></p>';
+        echo '<p><label>Nomor WhatsApp (opsional) <input type="text" name="whatsapp_number" class="regular-text" placeholder="08123456789"></label></p>';
+        echo '<p><label>Ringkasan penawaran (opsional) <textarea name="offer" rows="3" class="large-text"></textarea></label></p>';
+        echo '<p><label>Jumlah price card <select name="pricing_count"><option value="0">Tanpa kartu harga</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label></p>';
+        submit_button('Buat & lanjut ke generate LP', 'primary');
+        echo '</form>';
+    } elseif ($step === 2) {
+        $brief = get_post_meta($lp->ID, '_lpseo_brief', true);
+        $brief = is_array($brief) ? $brief : [];
+        echo '<p><strong>' . esc_html($lp->post_title) . '</strong></p>';
+        echo '<p class="lpseo-hint">Konten sudah dibuat ' . ((($brief['provider'] ?? '') === 'gemini') ? 'dari data brief' : 'dari data brief') . ':</p>';
+        echo '<p><a class="button" href="' . esc_url(get_permalink($lp->ID)) . '" target="_blank">' . esc_html('Lihat preview') . '</a> ' .
+            '<a class="button" href="' . esc_url(get_edit_post_link($lp->ID, 'raw')) . '">' . esc_html('Edit isi (opsional)') . '</a> ';
+        if (!empty(lpseo_settings()['image_model'])) {
+            echo '<a class="button" href="' . esc_url(lpseo_action_url($lp, 'generate_image', lpseo_editor_revision($lp))) . '">' . esc_html('Generate gambar AI') . '</a>';
+        }
+        echo '</p>';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        echo '<input type="hidden" name="action" value="lpseo_wizard_step2"><input type="hidden" name="lp_post_id" value="' . (int) $lp->ID . '">';
+        wp_nonce_field(lpseo_wizard_nonce(2, $lp->ID));
+        submit_button('Setujui, terbitkan & buat topik', 'primary');
+        echo '</form>';
+    } elseif ($step === 3) {
+        $topics = get_post_meta($lp->ID, '_lpseo_topics', true);
+        $topics = is_array($topics) ? $topics : [];
+        echo '<p>' . count($topics) . ' topik SILO siap dibuatkan artikel.</p>';
+        foreach ($topics as $topic) {
+            if (!is_array($topic)) {
+                continue;
+            }
+            echo '<p><strong>' . esc_html($topic['title'] ?? '') . '</strong> — ' . esc_html(strtoupper($topic['funnel'] ?? 'tofu')) . '</p>';
+        }
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        echo '<input type="hidden" name="action" value="lpseo_wizard_step3"><input type="hidden" name="lp_post_id" value="' . (int) $lp->ID . '">';
+        wp_nonce_field(lpseo_wizard_nonce(3, $lp->ID));
+        submit_button('Buat semua draf artikel', 'primary');
+        echo '</form>';
+    } else {
+        echo '<h2>Selesai</h2>';
+        echo '<p><a class="button button-primary" href="' . esc_url(get_permalink($lp->ID)) . '" target="_blank">' . esc_html('Lihat LP') . '</a> ' .
+            '<a class="button" href="' . esc_url(lpseo_topics_url($lp->ID)) . '">' . esc_html('Lihat topik') . '</a> ' .
+            '<a class="button" href="' . esc_url(admin_url('edit.php?post_type=post')) . '">' . esc_html('Lihat artikel') . '</a></p>';
+        echo '<p><a class="button" href="' . esc_url(lpseo_wizard_url(1)) . '">' . esc_html('Buat LP lagi') . '</a></p>';
+    }
+    echo '</div>';
+}

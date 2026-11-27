@@ -82,9 +82,15 @@ if ($LASTEXITCODE -ne 0) {
     Wp @('core', 'install', "--url=$Url", '--title=LP SEO Test', '--admin_user=admin', '--admin_password=admin', '--admin_email=admin@wordpress.test', '--skip-email', "--path=$SiteRoot")
 }
 
-# 4. Plugin LP SEO Generator.
+# 4. Permalink structure (needed for /jasa/website/solo/).
+Step 'Atur permalink /%postname%/'
+Wp @('rewrite', 'structure', '/%postname%/', "--path=$SiteRoot")
+Wp @('rewrite', 'flush', "--path=$SiteRoot")
+
+# 5. Plugin LP SEO Generator.
 $pluginDst = Join-Path $plugins 'lp-seo-generator'
 Step 'Salin dan aktifkan lp-seo-generator'
+if (Test-Path $pluginDst) { Remove-Item -Recurse -Force $pluginDst }
 Copy-Item -Recurse -Force (Join-Path $repoRoot 'lp-seo-generator') $pluginDst
 & php $wpcli plugin is-active lp-seo-generator --path=$SiteRoot 2>$null
 if ($LASTEXITCODE -ne 0) {

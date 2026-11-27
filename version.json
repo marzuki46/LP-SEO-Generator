@@ -1,9 +1,9 @@
 {
-  "version": "0.4.9",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.9/lp-seo-generator-0.4.9.zip",
+  "version": "0.4.11",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.11/lp-seo-generator-0.4.11.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Menambahkan <strong>TESTING.md</strong>, composer/PHPUnit, unit test, integrasi test, dan CI test otomatis sebelum rilis.</li><li>Perbaikan cleanup nonce dari v0.4.7 tetap tersedia.</li></ul>"
+  "changelog": "<ul><li>Perbaikan alur 4 langkah: permalink hierarkis otomatis, flush rewrite saat generate, judul topik lebih rapi, nomor WhatsApp dinormalisasi ke kode negara.</li><li>Setup lokal otomatis mengatur permalink /%postname%/.</li></ul>"
 }

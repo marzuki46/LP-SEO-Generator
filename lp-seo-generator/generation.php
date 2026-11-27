@@ -213,6 +213,12 @@ function lpseo_resolve_cta(array $brief, array $settings = []) {
         $number = isset($brief['whatsapp_number']) && is_string($brief['whatsapp_number']) ? $brief['whatsapp_number'] : '';
         $digits = preg_replace('/\D+/', '', $number);
         if (is_string($digits) && $digits !== '') {
+            // wa.me expects country code without leading 0 or +.
+            if (strpos($digits, '0') === 0) {
+                $digits = '62' . substr($digits, 1);
+            } elseif (strpos($digits, '8') === 0) {
+                $digits = '62' . $digits;
+            }
             $url = 'https://wa.me/' . $digits;
             $message = isset($brief['whatsapp_message']) && is_string($brief['whatsapp_message']) ? trim($brief['whatsapp_message']) : '';
             if ($message !== '') {

@@ -17,11 +17,18 @@ function lpseo_support_topics(array $brief, $post_id = 0) {
     $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
     $keyword = $str($brief['keyword'] ?? '') !== '' ? $str($brief['keyword'] ?? '') : 'layanan lokal';
     $market = $str($brief['market'] ?? '');
-    $suffix = $market !== '' ? ' di ' . $market : '';
+    $has_market = $market !== '' && stripos($keyword, $market) !== false;
+    $suffix = ($market !== '' && !$has_market) ? ' di ' . $market : '';
+    $tofu = 'cara memilih ' . $keyword . $suffix;
+    $mofu = 'perbandingan ' . $keyword . $suffix;
+    $bofu = $keyword . $suffix . ' penawaran';
+    $title_case = static function ($value) {
+        return str_replace([' Di ', ' Yang ', ' Untuk '], [' di ', ' yang ', ' untuk '], ucwords($value));
+    };
     return [
-        ['funnel' => 'tofu', 'keyword' => 'cara memilih ' . $keyword . $suffix, 'title' => 'Cara Memilih ' . ucfirst($keyword) . $suffix],
-        ['funnel' => 'mofu', 'keyword' => 'perbandingan ' . $keyword . $suffix, 'title' => 'Perbandingan Pilihan ' . ucfirst($keyword) . $suffix],
-        ['funnel' => 'bofu', 'keyword' => $keyword . $suffix . ' – penawaran', 'title' => 'Penawaran ' . ucfirst($keyword) . $suffix],
+        ['funnel' => 'tofu', 'keyword' => $tofu, 'title' => $title_case($tofu)],
+        ['funnel' => 'mofu', 'keyword' => $mofu, 'title' => $title_case(str_replace('perbandingan ', 'perbandingan pilihan ', $mofu))],
+        ['funnel' => 'bofu', 'keyword' => $bofu, 'title' => $title_case($bofu)],
     ];
 }
 

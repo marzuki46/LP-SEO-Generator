@@ -2,13 +2,13 @@
 /**
  * Plugin Name: LP SEO Generator
  * Description: Generate and review landing pages for individual SEO silos.
- * Version: 0.4.9
+ * Version: 0.4.11
  * Requires PHP: 7.4
  * Text Domain: lp-seo-generator
  */
 defined('ABSPATH') || exit;
 
-define('LPSEO_VERSION', '0.4.9');
+define('LPSEO_VERSION', '0.4.11');
 define('LPSEO_PLUGIN_FILE', __FILE__);
 
 require_once __DIR__ . '/categories.php';
@@ -16,6 +16,7 @@ require_once __DIR__ . '/generation.php';
 require_once __DIR__ . '/admin.php';
 require_once __DIR__ . '/media.php';
 require_once __DIR__ . '/support.php';
+require_once __DIR__ . '/wizard.php';
 require_once __DIR__ . '/update.php';
 
 /** Global settings, always an array. */

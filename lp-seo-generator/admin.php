@@ -63,10 +63,7 @@ add_action('admin_menu', function () {
     add_submenu_page('lpseo-dashboard', 'Dashboard', 'Dashboard', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard');
     add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', 'Daftar Landing Page', 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
     add_submenu_page('lpseo-dashboard', 'Topik LP', 'Topik LP', 'edit_pages', 'lpseo-topics', 'lpseo_topics_page');
-    $create = add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat Landing Page', 'edit_pages', 'lpseo-create', 'lpseo_create_page');
-    if ($create) {
-        add_action('load-' . $create, 'lpseo_create_page');
-    }
+    add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat Landing Page', 'edit_pages', 'lpseo-create', 'lpseo_wizard_page');
     add_submenu_page('lpseo-dashboard', 'Pengaturan LP SEO', 'Pengaturan', 'manage_options', 'lpseo-settings', 'lpseo_settings_page');
 });
 

@@ -59,3 +59,10 @@
 .lpseo-funnel-tofu { background:#2b7a4b; }
 .lpseo-funnel-mofu { background:#8a6d1a; }
 .lpseo-funnel-bofu { background:#1f5a9a; }
+.lpseo-steps { display:flex; flex-wrap:wrap; gap:.5rem; list-style:none; margin:1rem 0; padding:0; counter-reset:lpseo-step; }
+.lpseo-steps li { counter-increment:lpseo-step; padding:.5rem .85rem; background:#f0f0f1; border-radius:999px; color:#50575e; }
+.lpseo-steps li::before { content:counter(lpseo-step) ". "; font-weight:700; }
+.lpseo-steps li.current { background:#1f5a44; color:#fff; font-weight:700; }
+.lpseo-steps li.done { background:#edf7ed; color:#0a5d0a; }
+.lpseo-wizard-form { display:grid; gap:.35rem; max-width:640px; background:#fff; border:1px solid #dcdcde; border-radius:8px; padding:1rem 1.25rem; }
+.lpseo-wizard-form label { display:grid; gap:.25rem; font-weight:600; }

@@ -4,7 +4,7 @@ Tags: landing page, seo, ai, local seo, silo
 Requires at least: 5.6
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.4.8
+Stable tag: 0.4.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,15 @@ LP SEO Generator adds a "Landing Page SEO" panel to native WordPress Pages, an L
 Updates are published as GitHub Releases on https://github.com/marzuki46/LP-SEO-Generator with a `lp-seo-generator-*.zip` asset and a `version.json` manifest. Once a newer version is published, **Dashboard → Plugins** shows **Update now** (one click, no manual upload), or use **Cek update**. No credentials are stored for public repos; optional `LPSEO_GITHUB_TOKEN` for private repos.
 
 == Changelog ==
+
+= 0.4.11 =
+* Wizard fixes: automatic pretty permalink + rewrite flush, cleaner topic titles, WhatsApp country-code normalization.
+
+= 0.4.10 =
+* Guided 4-step wizard: data -> generate LP -> approve & topics -> articles -> done. User fills only minimal data.
+
+= 0.4.9 =
+* Local WordPress setup via Herd + SQLite at http://wordpress.test (admin/admin).
 
 = 0.4.8 =
 * Added TESTING.md, composer/PHPUnit unit tests, integration test scaffold, wp-env config, and CI test steps.

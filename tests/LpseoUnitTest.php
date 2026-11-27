@@ -26,6 +26,14 @@ final class LpseoUnitTest extends TestCase
         self::assertStringContainsString('tag=marzuki-21', $cta);
     }
 
+    public function testWhatsappLeadingZeroIsNormalized(): void
+    {
+        self::assertSame(
+            'https://wa.me/628123456789',
+            lpseo_resolve_cta(['cta_source' => 'whatsapp', 'whatsapp_number' => '08123456789'])
+        );
+    }
+
     public function testManualUrlCtaIsPreserved(): void
     {
         self::assertSame(

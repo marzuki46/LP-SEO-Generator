@@ -62,6 +62,7 @@ add_action('admin_menu', function () {
     add_menu_page('LP SEO Generator', 'LP SEO Generator', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard', 'dashicons-layout');
     add_submenu_page('lpseo-dashboard', 'Dashboard', 'Dashboard', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard');
     add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', 'Daftar Landing Page', 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
+    add_submenu_page('lpseo-dashboard', 'Topik LP', 'Topik LP', 'edit_pages', 'lpseo-topics', 'lpseo_topics_page');
     $create = add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat Landing Page', 'edit_pages', 'lpseo-create', 'lpseo_create_page');
     if ($create) {
         add_action('load-' . $create, 'lpseo_create_page');
@@ -131,6 +132,15 @@ function lpseo_managed_pages() {
         if (get_post_meta($page->ID, '_lpseo_parent_page', true)) {
             return false;
         }
+        $slug = strtolower(trim((string) $page->post_name));
+        $title = strtolower(trim((string) $page->post_title));
+        // Legacy duplicates created before the guard (jasa, jasa-2, website-3, ...).
+        if (preg_match('/^(?:jasa|website)(?:-\d+)?$/', $slug) &&
+            preg_match('/^(?:jasa|website)(?: \d+)?$/', $title) &&
+            trim(wp_strip_all_tags((string) $page->post_content)) === '') {
+            update_post_meta($page->ID, '_lpseo_parent_page', 1);
+            return false;
+        }
         return current_user_can('edit_post', $page->ID);
     });
 }
@@ -182,13 +192,19 @@ function lpseo_cleanup_orphan_parents() {
         if (!is_array($brief) || empty($brief['keyword'])) {
             continue;
         }
+        $title = strtolower(trim((string) get_post_field('post_title', (int) $lp_id)));
+        // Skip structural duplicates; only real LP titles define a parent chain to keep.
+        if (preg_match('/^(?:jasa|website)(?: \d+)?$/', $title)) {
+            continue;
+        }
         $parent = (int) get_post_field('post_parent', (int) $lp_id);
-        if ($parent) {
-            $keep[$parent] = true;
-            $grand = (int) get_post_field('post_parent', $parent);
-            if ($grand) {
-                $keep[$grand] = true;
+        $guard = 0;
+        while ($parent && $guard++ < 5) {
+            $slug = strtolower(trim((string) get_post_field('post_name', $parent)));
+            if (preg_match('/^(?:jasa|website)(?:-\d+)?$/', $slug)) {
+                $keep[$parent] = true;
             }
+            $parent = (int) get_post_field('post_parent', $parent);
         }
     }
     $candidates = get_posts([
@@ -202,10 +218,11 @@ function lpseo_cleanup_orphan_parents() {
         }
         $slug = isset($page->post_name) ? strtolower(trim($page->post_name)) : '';
         $title = isset($page->post_title) ? strtolower(trim($page->post_title)) : '';
-        if (!in_array($slug, ['jasa', 'website'], true)) {
+        // Also catch WP unique-slug suffixes: jasa-2, website-3, etc.
+        if (!preg_match('/^(?:jasa|website)(?:-\d+)?$/', $slug)) {
             continue;
         }
-        if (!in_array($title, ['jasa', 'website'], true)) {
+        if (!preg_match('/^(?:jasa|website)(?: \d+)?$/', $title)) {
             continue;
         }
         if (trim(wp_strip_all_tags((string) $page->post_content)) !== '') {
@@ -234,7 +251,14 @@ function lpseo_stat_card($label, $value) {
 
 function lpseo_list_pages() {
     echo '<div class="wrap lpseo-admin"><h1 class="wp-heading-inline">' . esc_html('Daftar Landing Page') . '</h1> ';
-    echo '<a class="page-title-action" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">' . esc_html('Buat Landing Page') . '</a><hr class="wp-header-end">';
+    echo '<a class="page-title-action" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">' . esc_html('Buat Landing Page') . '</a> ';
+    echo '<a class="page-title-action" href="' . esc_url(wp_nonce_url(admin_url('admin-post.php?action=lpseo_cleanup_parents'), 'lpseo_cleanup_parents')) . '">' . esc_html('Bersihkan duplikat') . '</a><hr class="wp-header-end">';
+    $notice_key = 'lpseo_cleanup_notice_' . get_current_user_id();
+    $notice = get_transient($notice_key);
+    if (is_string($notice)) {
+        delete_transient($notice_key);
+        echo '<p role="status" class="lpseo-notice">' . esc_html($notice) . '</p>';
+    }
     $pages = lpseo_managed_pages();
     if (!$pages) {
         echo '<p>' . esc_html('Belum ada LP. Buat halaman lalu simpan keyword target di panel Landing Page SEO.') . '</p></div>';
@@ -320,11 +344,229 @@ function lpseo_list_pages() {
             echo '<a class="button button-small button-primary" href="' . esc_url(lpseo_action_url($page, 'generate', $lpseo_rev)) . '">' . esc_html('Generate LP') . '</a> ';
         }
         if (!empty($brief['keyword'])) {
-            echo '<a class="button button-small" href="' . esc_url(lpseo_action_url($page, 'topics', $lpseo_rev)) . '">' . esc_html('Generate topik') . '</a>';
+            echo '<a class="button button-small" href="' . esc_url(lpseo_topics_url($page->ID)) . '">' . esc_html('Generate topik') . '</a>';
         }
         echo '</td></tr>';
     }
     echo '</tbody></table></div>';
+}
+
+/* --------------------------------------------------------------------------
+ * Topic dashboard (opened by clicking one LP)
+ * ------------------------------------------------------------------------ */
+
+function lpseo_topics_action_page() {
+    $lp_id = isset($_POST['lp_post_id']) && is_scalar($_POST['lp_post_id']) ? absint($_POST['lp_post_id']) : 0;
+    check_admin_referer('lpseo_topics_manage_' . $lp_id);
+    $post = $lp_id ? get_post($lp_id) : null;
+    if (!$post || $post->post_type !== 'page' || !current_user_can('edit_post', $lp_id)) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    return $post;
+}
+
+function lpseo_topics_redirect($lp_id, $message) {
+    set_transient('lpseo_topics_notice_' . get_current_user_id(), $message, 120);
+    wp_safe_redirect(lpseo_topics_url($lp_id));
+    exit;
+}
+
+function lpseo_topics_save($lp_id, $topics) {
+    update_post_meta((int) $lp_id, '_lpseo_topics', $topics);
+}
+
+add_action('admin_post_lpseo_topics_generate', function () {
+    $post = lpseo_topics_action_page();
+    $brief = get_post_meta($post->ID, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    if (empty($brief['keyword'])) {
+        lpseo_topics_redirect($post->ID, 'Simpan keyword target LP terlebih dahulu.');
+    }
+    $generated = lpseo_generate_topics($post->ID, $brief, lpseo_settings());
+    if (is_wp_error($generated)) {
+        lpseo_topics_redirect($post->ID, $generated->get_error_message());
+    }
+    $existing = get_post_meta($post->ID, '_lpseo_topics', true);
+    $existing = is_array($existing) ? $existing : [];
+    foreach ($generated as $topic) {
+        $exists = false;
+        foreach ($existing as $old) {
+            if (is_array($old) && strtolower(trim((string) ($old['keyword'] ?? ''))) === strtolower(trim((string) ($topic['keyword'] ?? '')))) {
+                $exists = true;
+                break;
+            }
+        }
+        if (!$exists) {
+            $existing[] = $topic;
+        }
+    }
+    lpseo_topics_save($post->ID, $existing);
+    lpseo_topics_redirect($post->ID, count($generated) . ' ide topik SILO dibuat oleh AI.');
+});
+
+add_action('admin_post_lpseo_topic_add', function () {
+    $post = lpseo_topics_action_page();
+    $title = isset($_POST['topic_title']) && is_string($_POST['topic_title']) ? sanitize_text_field($_POST['topic_title']) : '';
+    $keyword = isset($_POST['topic_keyword']) && is_string($_POST['topic_keyword']) ? sanitize_text_field($_POST['topic_keyword']) : '';
+    $funnel = isset($_POST['topic_funnel']) && is_string($_POST['topic_funnel']) ? $_POST['topic_funnel'] : 'tofu';
+    if ($title === '' || $keyword === '') {
+        lpseo_topics_redirect($post->ID, 'Judul dan kata kunci topik harus diisi.');
+    }
+    $brief = get_post_meta($post->ID, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    $primary = isset($brief['keyword']) && is_string($brief['keyword']) ? $brief['keyword'] : '';
+    $normalize = static function ($v) { return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower((string) $v))); };
+    if ($primary !== '' && $normalize($keyword) === $normalize($primary)) {
+        lpseo_topics_redirect($post->ID, 'Kata kunci topik tidak boleh sama dengan keyword utama SILO.');
+    }
+    $topics = get_post_meta($post->ID, '_lpseo_topics', true);
+    $topics = is_array($topics) ? $topics : [];
+    foreach ($topics as $old) {
+        if (is_array($old) && $normalize($old['keyword'] ?? '') === $normalize($keyword)) {
+            lpseo_topics_redirect($post->ID, 'Topik dengan kata kunci itu sudah ada.');
+        }
+    }
+    $topics[] = [
+        'title' => $title, 'keyword' => $keyword,
+        'funnel' => in_array($funnel, ['tofu', 'mofu', 'bofu'], true) ? $funnel : 'tofu',
+        'angle' => '', 'source' => 'manual', 'status' => 'idea',
+    ];
+    lpseo_topics_save($post->ID, $topics);
+    lpseo_topics_redirect($post->ID, 'Topik ditambahkan.');
+});
+
+add_action('admin_post_lpseo_topic_status', function () {
+    $post = lpseo_topics_action_page();
+    $index = isset($_POST['topic_index']) && is_scalar($_POST['topic_index']) ? absint($_POST['topic_index']) : -1;
+    $status = isset($_POST['topic_status']) && is_string($_POST['topic_status']) ? $_POST['topic_status'] : '';
+    $topics = get_post_meta($post->ID, '_lpseo_topics', true);
+    $topics = is_array($topics) ? $topics : [];
+    if (!isset($topics[$index]) || !is_array($topics[$index]) || !in_array($status, ['approved', 'rejected', 'idea'], true)) {
+        lpseo_topics_redirect($post->ID, 'Topik tidak ditemukan.');
+    }
+    $topics[$index]['status'] = $status;
+    lpseo_topics_save($post->ID, $topics);
+    lpseo_topics_redirect($post->ID, 'Status topik diperbarui.');
+});
+
+add_action('admin_post_lpseo_topic_delete', function () {
+    $post = lpseo_topics_action_page();
+    $index = isset($_POST['topic_index']) && is_scalar($_POST['topic_index']) ? absint($_POST['topic_index']) : -1;
+    $topics = get_post_meta($post->ID, '_lpseo_topics', true);
+    $topics = is_array($topics) ? $topics : [];
+    if (!isset($topics[$index])) {
+        lpseo_topics_redirect($post->ID, 'Topik tidak ditemukan.');
+    }
+    unset($topics[$index]);
+    lpseo_topics_save($post->ID, array_values($topics));
+    lpseo_topics_redirect($post->ID, 'Topik dihapus.');
+});
+
+add_action('admin_post_lpseo_topic_draft', function () {
+    $post = lpseo_topics_action_page();
+    $index = isset($_POST['topic_index']) && is_scalar($_POST['topic_index']) ? absint($_POST['topic_index']) : -1;
+    $topics = get_post_meta($post->ID, '_lpseo_topics', true);
+    $topics = is_array($topics) ? $topics : [];
+    if (!isset($topics[$index]) || !is_array($topics[$index])) {
+        lpseo_topics_redirect($post->ID, 'Topik tidak ditemukan.');
+    }
+    $brief = get_post_meta($post->ID, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    $draft = lpseo_generate_support_article($post->ID, $brief, lpseo_settings(), $topics[$index]);
+    if (is_wp_error($draft)) {
+        lpseo_topics_redirect($post->ID, $draft->get_error_message());
+    }
+    $topics[$index]['status'] = 'used';
+    $topics[$index]['draft_id'] = (int) $draft;
+    lpseo_topics_save($post->ID, $topics);
+    lpseo_topics_redirect($post->ID, 'Draf artikel dibuat. Status topik: Terpakai.');
+});
+
+function lpseo_topics_page() {
+    $lp_id = isset($_GET['lp_post_id']) && is_scalar($_GET['lp_post_id']) ? absint($_GET['lp_post_id']) : 0;
+    $post = $lp_id ? get_post($lp_id) : null;
+    if (!$post || $post->post_type !== 'page' || !current_user_can('edit_post', $lp_id)) {
+        wp_die(esc_html('LP tidak ditemukan atau akses ditolak.'), '', ['response' => 403]);
+    }
+    $brief = get_post_meta($lp_id, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    $topics = get_post_meta($lp_id, '_lpseo_topics', true);
+    $topics = is_array($topics) ? array_values($topics) : [];
+    $nonce = wp_create_nonce('lpseo_topics_manage_' . $lp_id);
+    $tab = isset($_GET['status']) && is_string($_GET['status']) ? $_GET['status'] : 'ide';
+    $tabs = ['ide' => 'Ide', 'approved' => 'Disetujui', 'used' => 'Terpakai', 'rejected' => 'Ditolak', 'all' => 'Semua'];
+    if (!isset($tabs[$tab])) {
+        $tab = 'ide';
+    }
+
+    echo '<div class="wrap lpseo-admin lpseo-topics-page">';
+    echo '<h1>' . esc_html('Topik — ' . $post->post_title) . '</h1>';
+    echo '<p class="lpseo-hint">' . esc_html('SILO keyword utama: ' . ($brief['keyword'] ?? '-') . '. Ide AI memakai semantic keyword & entitas, tidak mengulang/menduplikasi keyword utama.') . '</p>';
+    echo '<p><a class="button" href="' . esc_url(get_edit_post_link($lp_id, 'raw')) . '">' . esc_html('Kembali ke LP') . '</a></p>';
+
+    $notice_key = 'lpseo_topics_notice_' . get_current_user_id();
+    $notice = get_transient($notice_key);
+    if (is_string($notice)) {
+        delete_transient($notice_key);
+        echo '<p role="status" class="lpseo-notice">' . esc_html($notice) . '</p>';
+    }
+
+    echo '<form class="lpseo-topic-add" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+    echo '<input type="hidden" name="action" value="lpseo_topic_add"><input type="hidden" name="lp_post_id" value="' . (int) $lp_id . '">';
+    wp_nonce_field('lpseo_topics_manage_' . $lp_id);
+    echo '<label>' . esc_html('Judul topik manual') . ' <input type="text" name="topic_title" class="regular-text" placeholder="mis. Panduan lengkap optimasi Core Web Vitals"></label>';
+    echo '<label>' . esc_html('Kata kunci utama') . ' <input type="text" name="topic_keyword" class="regular-text" placeholder="mis. core web vitals"></label>';
+    echo '<label>' . esc_html('Funnel') . ' <select name="topic_funnel"><option value="tofu">TOFU</option><option value="mofu">MOFU</option><option value="bofu">BOFU</option></select></label>';
+    submit_button('Tambah Topik', 'primary', 'submit', false);
+    echo '</form>';
+
+    echo '<form class="lpseo-topic-generate" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+    echo '<input type="hidden" name="action" value="lpseo_topics_generate"><input type="hidden" name="lp_post_id" value="' . (int) $lp_id . '">';
+    wp_nonce_field('lpseo_topics_manage_' . $lp_id);
+    submit_button('Generate ide topik dengan AI', 'secondary', 'submit', false);
+    echo '</form>';
+
+    echo '<nav class="lpseo-topic-tabs" aria-label="' . esc_attr('Filter status topik') . '">';
+    foreach ($tabs as $key => $label) {
+        $url = add_query_arg(['page' => 'lpseo-topics', 'lp_post_id' => $lp_id, 'status' => $key], admin_url('admin.php'));
+        echo '<a class="' . ($key === $tab ? 'current' : '') . '" href="' . esc_url($url) . '">' . esc_html($label) . '</a> ';
+    }
+    echo '</nav>';
+
+    echo '<div class="lpseo-topic-list">';
+    $shown = 0;
+    foreach ($topics as $index => $topic) {
+        if (!is_array($topic)) {
+            continue;
+        }
+        $status = isset($topic['status']) && is_string($topic['status']) ? $topic['status'] : 'idea';
+        if ($tab !== 'all' && $status !== $tab) {
+            continue;
+        }
+        $shown++;
+        $funnel = isset($topic['funnel']) && is_string($topic['funnel']) ? strtoupper($topic['funnel']) : 'TOFU';
+        $source = ($topic['source'] ?? '') === 'ai' ? 'ai' : 'manual';
+        echo '<article class="lpseo-topic">';
+        echo '<div><strong>' . esc_html((string) ($topic['title'] ?? '')) . '</strong> <span class="lpseo-funnel lpseo-funnel-' . esc_attr(strtolower($funnel)) . '">' . esc_html($funnel) . '</span>';
+        echo '<p class="lpseo-hint">ide · ' . esc_html((string) ($topic['keyword'] ?? '')) . ' · ' . esc_html($source) . '</p></div>';
+        echo '<div class="lpseo-topic-actions">';
+        foreach ([['approved', 'Approve'], ['rejected', 'Tolak'], ['idea', 'Ide']] as $state) {
+            echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="lpseo_topic_status"><input type="hidden" name="lp_post_id" value="' . (int) $lp_id . '"><input type="hidden" name="topic_index" value="' . (int) $index . '"><input type="hidden" name="topic_status" value="' . esc_attr($state[0]) . '">';
+            wp_nonce_field('lpseo_topics_manage_' . $lp_id);
+            echo '<button class="button button-small">' . esc_html($state[1]) . '</button></form>';
+        }
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="lpseo_topic_draft"><input type="hidden" name="lp_post_id" value="' . (int) $lp_id . '"><input type="hidden" name="topic_index" value="' . (int) $index . '">';
+        wp_nonce_field('lpseo_topics_manage_' . $lp_id);
+        echo '<button class="button button-small button-primary">' . esc_html('Generate') . '</button></form>';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="lpseo_topic_delete"><input type="hidden" name="lp_post_id" value="' . (int) $lp_id . '"><input type="hidden" name="topic_index" value="' . (int) $index . '">';
+        wp_nonce_field('lpseo_topics_manage_' . $lp_id);
+        echo '<button class="button button-small">' . esc_html('Hapus') . '</button></form>';
+        echo '</div></article>';
+    }
+    if (!$shown) {
+        echo '<p>' . esc_html('Belum ada topik pada filter ini. Klik “Generate ide topik dengan AI” atau tambah manual.') . '</p>';
+    }
+    echo '</div></div>';
 }
 
 function lpseo_active_filters() {
@@ -545,7 +787,7 @@ function lpseo_review_panel($post, array $brief) {
     // AI-written content support (child drafts) only after LP approval.
     if (lpseo_can_generate_support($post->ID) && function_exists('lpseo_support_topics')) {
         echo '<p><strong>' . esc_html('Content support — buat draf artikel AI') . '</strong></p>';
-        lpseo_action_link($post, 'topics', 'Generate topik terkait LP', $revision);
+        echo '<a class="button" href="' . esc_url(lpseo_topics_url($post->ID)) . '">' . esc_html('Buka dashboard topik / Generate topik') . '</a> ';
         foreach (lpseo_support_topics($brief, $post->ID) as $lpseo_index => $lpseo_topic) {
             $lpseo_url = add_query_arg([
                 'action' => 'lpseo_support_draft', 'page_id' => $post->ID,
@@ -646,15 +888,26 @@ function lpseo_ensure_parent_page($path, $parent_id = 0) {
         if ($slug === '') {
             continue;
         }
-        $found = get_posts([
-            'post_type' => 'page', 'post_status' => 'any', 'numberposts' => 1,
-            'name' => $slug, 'post_parent' => $id, 'suppress_filters' => true,
+        $label = ucwords(str_replace('-', ' ', $slug));
+        // Match by title OR slug, including WP's `-2`, `-3` unique-slug suffixes.
+        $siblings = get_posts([
+            'post_type' => 'page', 'post_status' => 'any', 'numberposts' => -1,
+            'post_parent' => $id, 'suppress_filters' => true,
         ]);
+        $found = 0;
+        foreach ($siblings as $candidate) {
+            $candidate_title = strtolower(trim((string) $candidate->post_title));
+            $candidate_slug = strtolower(trim((string) $candidate->post_name));
+            if ($candidate_title === strtolower($label) || preg_match('/^' . preg_quote($slug, '/') . '(?:-\d+)?$/', $candidate_slug)) {
+                $found = (int) $candidate->ID;
+                update_post_meta($found, '_lpseo_parent_page', 1);
+                break;
+            }
+        }
         if ($found) {
-            $id = (int) $found[0]->ID;
+            $id = $found;
             continue;
         }
-        $label = ucwords(str_replace('-', ' ', $slug));
         $new_id = wp_insert_post([
             'post_title' => $label, 'post_name' => $slug, 'post_type' => 'page',
             'post_status' => 'publish', 'post_parent' => $id,
@@ -896,6 +1149,10 @@ function lpseo_editor_revision($post) {
         $post->post_status, $post->post_modified_gmt, $post->post_content, $post->post_title,
         get_post_meta($post->ID, '_lpseo_brief', true),
     ]));
+}
+
+function lpseo_topics_url($post_id) {
+    return add_query_arg(['page' => 'lpseo-topics', 'lp_post_id' => (int) $post_id], admin_url('admin.php'));
 }
 
 function lpseo_action_url($post, $action, $revision, $extra = []) {

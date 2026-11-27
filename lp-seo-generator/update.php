@@ -214,6 +214,9 @@ function lpseo_clear_update_cache() {
     if (function_exists('wp_clean_plugins_cache')) {
         wp_clean_plugins_cache();
     }
+    if (function_exists('flush_rewrite_rules')) {
+        flush_rewrite_rules(false);
+    }
 }
 
 register_activation_hook(LPSEO_PLUGIN_FILE, 'lpseo_clear_update_cache');

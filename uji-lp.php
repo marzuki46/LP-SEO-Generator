@@ -237,6 +237,13 @@ $valid_topics = lpseo_topics_validate(['topics' => [
 ]]);
 expect(is_array($valid_topics) && count($valid_topics) === 2, 'AI topics validated');
 expect(is_wp_error(lpseo_topics_validate(['topics' => [['funnel' => 'x', 'title' => 'A', 'keyword' => 'b']]])), 'Invalid funnel rejected');
+$dedup = lpseo_topics_validate(['topics' => [
+    ['funnel' => 'tofu', 'title' => 'A', 'keyword' => 'jasa website solo'],
+    ['funnel' => 'mofu', 'title' => 'B', 'keyword' => 'jasa website solo'],
+    ['funnel' => 'bofu', 'title' => 'C', 'keyword' => 'cara pilih jasa website'],
+]], 'jasa website solo');
+expect(is_array($dedup) && count($dedup) === 1 && $dedup[0]['keyword'] === 'cara pilih jasa website', 'SILO topic dedupe/primary rejection');
+expect($dedup[0]['source'] === 'ai' && $dedup[0]['status'] === 'idea', 'AI topic marked idea');
 echo "v0.4.2 price cards/topics OK\n";
 
 /* v0.4.3: local generation + filled suggestions + duplicate-parent safety. */

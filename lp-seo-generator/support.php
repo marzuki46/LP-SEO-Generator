@@ -130,8 +130,9 @@ function lpseo_generate_support_article($lp_id, array $brief, array $settings, a
     }
     $brand_url = ($brief['brand_link'] ?? 'landing') === 'root' ? home_url('/') : get_permalink($lp_id);
     $content = lpseo_support_render($article, $brand_url, $brand);
+    // Support articles are WordPress Posts, not Pages; the LP remains the Page/SILO head.
     $post_id = wp_insert_post(wp_slash([
-        'post_type' => 'page', 'post_status' => 'draft', 'post_parent' => (int) $lp_id,
+        'post_type' => 'post', 'post_status' => 'draft',
         'post_title' => $article['title'], 'post_content' => $content,
     ]), true);
     if (is_wp_error($post_id)) {
@@ -140,11 +141,16 @@ function lpseo_generate_support_article($lp_id, array $brief, array $settings, a
     update_post_meta($post_id, '_lpseo_support_topic', [
         'funnel' => $context['funnel'], 'keyword' => $context['target_keyword'], 'lp_post_id' => (int) $lp_id,
     ]);
+    update_post_meta($post_id, '_lpseo_lp_post_id', (int) $lp_id);
+    // New SILO rewrite rule must be available immediately.
+    if (function_exists('flush_rewrite_rules')) {
+        flush_rewrite_rules(false);
+    }
     return (int) $post_id;
 }
 
 /** Validate AI-generated topic list. */
-function lpseo_topics_validate($document) {
+function lpseo_topics_validate($document, $primary = '') {
     if (!is_array($document)) {
         return new WP_Error('format', 'Respons topik bukan JSON objek.');
     }
@@ -166,10 +172,29 @@ function lpseo_topics_validate($document) {
         if ($title === '' || $keyword === '') {
             continue;
         }
+        $normalize = static function ($value) {
+            return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower($value)));
+        };
+        $normalized_keyword = $normalize($keyword);
+        $normalized_primary = $normalize((string) $primary);
+        if ($normalized_keyword === '' || ($normalized_primary !== '' && $normalized_keyword === $normalized_primary)) {
+            continue;
+        }
+        $duplicate = false;
+        foreach ($clean as $existing) {
+            if ($normalize($existing['keyword']) === $normalized_keyword) {
+                $duplicate = true;
+                break;
+            }
+        }
+        if ($duplicate) {
+            continue;
+        }
         $clean[] = [
             'funnel' => $funnel, 'title' => sanitize_text_field($title),
             'keyword' => sanitize_text_field($keyword),
             'angle' => isset($topic['angle']) && is_string($topic['angle']) ? sanitize_textarea_field($topic['angle']) : '',
+            'source' => 'ai', 'status' => 'idea',
         ];
     }
     if (!$clean) {
@@ -194,11 +219,13 @@ function lpseo_generate_topics($lp_id, array $brief, array $settings) {
         'brand' => lpseo_brand($brief, $settings),
         'offer_facts' => isset($brief['offer']) && is_string($brief['offer']) ? $brief['offer'] : '',
     ];
-    $prompt = 'Propose 3-6 SEO support topics tightly related to this landing page: one TOFU (informational), ' .
-        'one or more MOFU (comparison/evaluation), one BOFU (quote/offer). Return only a JSON object ' .
-        'with topics: [{funnel:"tofu|mofu|bofu", keyword, title, angle}]. Use the requested language. ' .
-        'Match the LP market and intent; do not duplicate the LP keyword exactly, do not invent prices, ' .
-        'testimonials, certifications, or results. Plain text only. ' . wp_json_encode($context);
+    $prompt = 'You are planning a content SILO around this landing page. The LP target keyword is the SILO head. ' .
+        'Propose 3-6 distinct support topic ideas: TOFU (informational), MOFU (comparison/evaluation), BOFU (quote/offer). ' .
+        'Return only a JSON object with topics: [{funnel:"tofu|mofu|bofu", keyword, title, angle}]. ' .
+        'Rules: NEVER reuse or paraphrase the LP target keyword as a topic keyword — topics must be different ' .
+        'semantic keywords in the same SILO. Use semantic variants and entities from the brief, market, offer ' .
+        'and category facts. Each topic keyword must be unique and non-redundant. Do not invent prices, ' .
+        'testimonials, certifications, addresses or results. Use the requested language; plain text only. ' . wp_json_encode($context);
     $answer = lpseo_ai_request($config, $prompt);
     if (is_wp_error($answer)) {
         return $answer;
@@ -207,8 +234,93 @@ function lpseo_generate_topics($lp_id, array $brief, array $settings) {
     if (is_wp_error($document)) {
         return $document;
     }
-    return lpseo_topics_validate($document);
+    $primary = isset($brief['keyword']) && is_string($brief['keyword']) ? $brief['keyword'] : '';
+    return lpseo_topics_validate($document, $primary);
 }
+
+/* --------------------------------------------------------------------------
+ * SILO permalink for support Posts: /<lp-parent-chain>/<post-slug>/
+ * Posts stay Posts in WP, but their public URL follows the LP hierarchy.
+ * ------------------------------------------------------------------------ */
+
+/** Base path of an LP (e.g. jasa/website/solo). */
+function lpseo_support_base($lp_id) {
+    if (function_exists('get_page_uri')) {
+        $path = get_page_uri((int) $lp_id);
+        return is_string($path) ? trim($path, '/') : '';
+    }
+    return '';
+}
+
+/** Register our two query vars. */
+function lpseo_support_query_vars($vars) {
+    $vars[] = 'lpseo_support_slug';
+    $vars[] = 'lpseo_lp_id';
+    return $vars;
+}
+add_filter('query_vars', 'lpseo_support_query_vars');
+
+/** Add rewrite rules for every support Post that has an LP parent. */
+function lpseo_support_rewrites() {
+    $posts = get_posts([
+        'post_type' => 'post', 'post_status' => 'any', 'numberposts' => -1,
+        'meta_key' => '_lpseo_lp_post_id', 'fields' => 'ids', 'suppress_filters' => true,
+    ]);
+    foreach ($posts as $post_id) {
+        $lp_id = (int) get_post_meta((int) $post_id, '_lpseo_lp_post_id', true);
+        $base = lpseo_support_base($lp_id);
+        if ($base === '') {
+            continue;
+        }
+        add_rewrite_rule(
+            '^' . preg_quote($base, '/') . '/([^/]+)/?$',
+            'index.php?lpseo_support_slug=$matches[1]&lpseo_lp_id=' . $lp_id,
+            'top'
+        );
+    }
+}
+add_action('init', 'lpseo_support_rewrites', 5);
+
+/** Make get_permalink()/post_type_link use the SILO URL. */
+function lpseo_support_post_link($permalink, $post, $leavename = false) {
+    if (is_object($post) && ($post->post_type ?? '') === 'post') {
+        $lp_id = (int) get_post_meta((int) $post->ID, '_lpseo_lp_post_id', true);
+        $base = $lp_id ? lpseo_support_base($lp_id) : '';
+        if ($base !== '') {
+            $slug = $leavename ? '%postname%' : $post->post_name;
+            // If a real child Page occupies the same path, keep the native post URL.
+            if (!$leavename && function_exists('get_page_by_path') && get_page_by_path($base . '/' . $slug, OBJECT, 'page')) {
+                return $permalink;
+            }
+            return trailingslashit(home_url(user_trailingslashit($base . '/' . $slug)));
+        }
+    }
+    return $permalink;
+}
+add_filter('post_type_link', 'lpseo_support_post_link', 10, 3);
+
+/** Resolve our rewrite vars to the actual support Post. */
+function lpseo_support_pre_get_posts($query) {
+    if (!($query instanceof WP_Query) || !$query->is_main_query() || is_admin()) {
+        return;
+    }
+    $slug = isset($query->query_vars['lpseo_support_slug']) ? sanitize_title_for_query((string) $query->query_vars['lpseo_support_slug']) : '';
+    $lp_id = isset($query->query_vars['lpseo_lp_id']) ? absint($query->query_vars['lpseo_lp_id']) : 0;
+    if ($slug === '' || !$lp_id) {
+        return;
+    }
+    $found = get_posts([
+        'post_type' => 'post', 'post_status' => 'publish', 'name' => $slug, 'numberposts' => 1,
+        'meta_key' => '_lpseo_lp_post_id', 'meta_value' => (string) $lp_id, 'suppress_filters' => true,
+    ]);
+    if ($found) {
+        $query->set('p', (int) $found[0]->ID);
+        $query->set('post_type', 'post');
+        $query->set('lpseo_support_slug', '');
+        $query->set('lpseo_lp_id', 0);
+    }
+}
+add_action('pre_get_posts', 'lpseo_support_pre_get_posts');
 
 /** Register admin actions. */
 function lpseo_support_hook() {

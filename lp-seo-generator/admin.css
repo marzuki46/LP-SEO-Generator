@@ -45,3 +45,17 @@
     .lpseo-admin-actions .button { text-align: center; }
 }
 .lpseo-suggest { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.75rem 0; }.lpseo-suggest-status { color:#50575e; font-size:12px; }
+.lpseo-topics-page .lpseo-topic-add { display:flex; flex-wrap:wrap; gap:.75rem 1rem; align-items:end; background:#fff; border:1px solid #dcdcde; border-radius:8px; padding:1rem; margin:.75rem 0; }
+.lpseo-topics-page .lpseo-topic-add label { display:flex; flex-direction:column; gap:.25rem; font-weight:600; }
+.lpseo-topic-generate { margin:.5rem 0 1rem; }
+.lpseo-topic-tabs { display:flex; gap:1rem; flex-wrap:wrap; border-bottom:1px solid #dcdcde; margin-bottom:1rem; padding:.25rem 0; }
+.lpseo-topic-tabs a { text-decoration:none; padding:.35rem .6rem; border-radius:4px; }
+.lpseo-topic-tabs a.current { background:#1f5a44; color:#fff; font-weight:600; }
+.lpseo-topic-list { display:grid; gap:.75rem; }
+.lpseo-topic { display:flex; flex-wrap:wrap; gap:1rem; align-items:center; justify-content:space-between; background:#fff; border:1px solid #dcdcde; border-radius:8px; padding:1rem; }
+.lpseo-topic p { margin:.25rem 0 0; }
+.lpseo-topic-actions { display:flex; flex-wrap:wrap; gap:.35rem; }
+.lpseo-funnel { display:inline-block; padding:.1rem .45rem; border-radius:999px; font-size:11px; font-weight:700; color:#fff; }
+.lpseo-funnel-tofu { background:#2b7a4b; }
+.lpseo-funnel-mofu { background:#8a6d1a; }
+.lpseo-funnel-bofu { background:#1f5a9a; }

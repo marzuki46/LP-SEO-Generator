@@ -2,13 +2,13 @@
 /**
  * Plugin Name: LP SEO Generator
  * Description: Generate and review landing pages for individual SEO silos.
- * Version: 0.4.3
+ * Version: 0.4.4
  * Requires PHP: 7.4
  * Text Domain: lp-seo-generator
  */
 defined('ABSPATH') || exit;
 
-define('LPSEO_VERSION', '0.4.3');
+define('LPSEO_VERSION', '0.4.4');
 define('LPSEO_PLUGIN_FILE', __FILE__);
 
 require_once __DIR__ . '/categories.php';
@@ -26,6 +26,13 @@ function lpseo_settings() {
 
 add_action('init', static function () {
     load_plugin_textdomain('lp-seo-generator', false, dirname(plugin_basename(LPSEO_PLUGIN_FILE)) . '/languages');
+});
+
+// SILO rewrite rules for support Posts need a one-time flush on activation.
+register_activation_hook(LPSEO_PLUGIN_FILE, static function () {
+    if (function_exists('flush_rewrite_rules')) {
+        flush_rewrite_rules();
+    }
 });
 
 /**

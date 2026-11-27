@@ -274,6 +274,81 @@ function lpseo_cta_html(array $brief, array $settings = []) {
     return '<p class="lpseo-cta-wrap"><a class="lpseo-cta"' . $rel . ' href="' . esc_url($cta) . '">' . esc_html($label) . '</a></p>';
 }
 
+/** Price card data (1-4) supplied by the user; prices are never invented. */
+function lpseo_price_cards_data(array $brief) {
+    if (($brief['type'] ?? 'service') === 'amazon') {
+        return [];
+    }
+    $count = isset($brief['pricing_count']) ? (int) $brief['pricing_count'] : 0;
+    if ($count < 1 || $count > 4) {
+        return [];
+    }
+    $cards = [];
+    $pick = static function ($v) { return is_string($v) ? trim($v) : ''; };
+    for ($i = 1; $i <= $count; $i++) {
+        $card = [
+            'title' => $pick($brief['price_' . $i . '_title'] ?? ''),
+            'price' => $pick($brief['price_' . $i . '_price'] ?? ''),
+            'description' => $pick($brief['price_' . $i . '_desc'] ?? ''),
+            'features' => $pick($brief['price_' . $i . '_features'] ?? ''),
+        ];
+        if ($card['title'] !== '' || $card['price'] !== '' || $card['description'] !== '') {
+            $cards[] = $card;
+        }
+    }
+    return $cards;
+}
+
+/** Render price cards; user-supplied values only, escaped. */
+function lpseo_price_cards_html(array $brief) {
+    $cards = lpseo_price_cards_data($brief);
+    if (!$cards) {
+        return '';
+    }
+    $html = '<div class="lpseo-price-cards">';
+    foreach ($cards as $card) {
+        $html .= '<article class="lpseo-price-card">';
+        if ($card['title'] !== '') {
+            $html .= '<h3>' . esc_html($card['title']) . '</h3>';
+        }
+        if ($card['price'] !== '') {
+            $html .= '<p class="lpseo-price">' . esc_html($card['price']) . '</p>';
+        }
+        if ($card['description'] !== '') {
+            $html .= '<p>' . esc_html($card['description']) . '</p>';
+        }
+        if ($card['features'] !== '') {
+            $lines = preg_split('/\R/u', $card['features']);
+            $html .= '<ul>';
+            foreach ((is_array($lines) ? $lines : []) as $line) {
+                $line = trim($line);
+                if ($line !== '') {
+                    $html .= '<li>' . esc_html($line) . '</li>';
+                }
+            }
+            $html .= '</ul>';
+        }
+        $html .= '</article>';
+    }
+    return $html . '</div>';
+}
+
+/** Insert price cards inside the pricing section. */
+function lpseo_inject_price_cards($html, $cards) {
+    if ($cards === '') {
+        return $html;
+    }
+    $section = strpos($html, 'id="lpseo-pricing"');
+    if ($section === false) {
+        return $html;
+    }
+    $end = strpos($html, '</section>', $section);
+    if ($end === false) {
+        return $html;
+    }
+    return substr_replace($html, $cards, $end, 0);
+}
+
 /** Insert the CTA at the end of the first and last section. */
 function lpseo_inject_cta($html, $button) {
     if ($button === '') {
@@ -339,6 +414,7 @@ function lpseo_generate_page(array $brief, array $settings) {
         'framework' => $framework,
         'section_instructions' => $plan,
         'category_facts' => $facts,
+        'price_cards' => lpseo_price_cards_data($brief),
         'date' => wp_date('Y-m-d'),
     ];
     $prompt = 'Write one landing page for the supplied brief. Return only a JSON object with ' .
@@ -346,7 +422,8 @@ function lpseo_generate_page(array $brief, array $settings) {
         'Use the requested framework, language and natural semantic variations. Write locally relevant copy only ' .
         'where the supplied facts support it. Never invent prices, testimonials, certifications, addresses, ' .
         'contact details, Amazon products, or results. Omit unsupported specifics and use a quote request ' .
-        'when prices are unavailable. Use plain text in all fields. ' . wp_json_encode($context);
+        'when prices are unavailable. If price_cards are supplied, write the pricing section around exactly those ' .
+        'packages; never change or add a price. Use plain text in all fields. ' . wp_json_encode($context);
 
     $answer = lpseo_ai_request($config, $prompt);
     if (is_wp_error($answer)) {
@@ -363,6 +440,7 @@ function lpseo_generate_page(array $brief, array $settings) {
     }
 
     $html = lpseo_render_sections($validated, $sections);
+    $html = lpseo_inject_price_cards($html, lpseo_price_cards_html($brief + ['type' => $type]));
     $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
     return "<!-- wp:html -->\n" . $html . '<!-- /wp:html -->';
 }

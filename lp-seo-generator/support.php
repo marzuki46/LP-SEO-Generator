@@ -7,7 +7,13 @@
 defined('ABSPATH') || exit;
 
 /** Topic plan TOFU / MOFU / BOFU for one LP. */
-function lpseo_support_topics(array $brief) {
+function lpseo_support_topics(array $brief, $post_id = 0) {
+    if ($post_id) {
+        $saved = get_post_meta((int) $post_id, '_lpseo_topics', true);
+        if (is_array($saved) && $saved) {
+            return $saved;
+        }
+    }
     $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
     $keyword = $str($brief['keyword'] ?? '') !== '' ? $str($brief['keyword'] ?? '') : 'layanan lokal';
     $market = $str($brief['market'] ?? '');
@@ -137,9 +143,77 @@ function lpseo_generate_support_article($lp_id, array $brief, array $settings, a
     return (int) $post_id;
 }
 
-/** Register admin action. */
+/** Validate AI-generated topic list. */
+function lpseo_topics_validate($document) {
+    if (!is_array($document)) {
+        return new WP_Error('format', 'Respons topik bukan JSON objek.');
+    }
+    $topics = $document['topics'] ?? null;
+    if (!is_array($topics) || !$topics) {
+        return new WP_Error('format', 'Respons topik kosong.');
+    }
+    $clean = [];
+    foreach ($topics as $topic) {
+        if (!is_array($topic)) {
+            continue;
+        }
+        $funnel = isset($topic['funnel']) && is_string($topic['funnel']) ? strtolower(trim($topic['funnel'])) : '';
+        if (!in_array($funnel, ['tofu', 'mofu', 'bofu'], true)) {
+            continue;
+        }
+        $title = isset($topic['title']) && is_string($topic['title']) ? trim($topic['title']) : '';
+        $keyword = isset($topic['keyword']) && is_string($topic['keyword']) ? trim($topic['keyword']) : '';
+        if ($title === '' || $keyword === '') {
+            continue;
+        }
+        $clean[] = [
+            'funnel' => $funnel, 'title' => sanitize_text_field($title),
+            'keyword' => sanitize_text_field($keyword),
+            'angle' => isset($topic['angle']) && is_string($topic['angle']) ? sanitize_textarea_field($topic['angle']) : '',
+        ];
+    }
+    if (!$clean) {
+        return new WP_Error('format', 'Tidak ada topik valid dari AI.');
+    }
+    return $clean;
+}
+
+/** Ask AI for topics related to the LP, then save them for review. */
+function lpseo_generate_topics($lp_id, array $brief, array $settings) {
+    $config = lpseo_ai_provider($brief, $settings);
+    if (is_wp_error($config)) {
+        return $config;
+    }
+    $language = ($brief['language'] ?? 'id-ID') === 'en-US' ? 'en-US' : 'id-ID';
+    $context = [
+        'schema_version' => 1,
+        'lp_title' => function_exists('get_the_title') ? get_the_title((int) $lp_id) : '',
+        'target_keyword' => isset($brief['keyword']) && is_string($brief['keyword']) ? $brief['keyword'] : '',
+        'market' => isset($brief['market']) && is_string($brief['market']) ? $brief['market'] : '',
+        'language' => $language,
+        'brand' => lpseo_brand($brief, $settings),
+        'offer_facts' => isset($brief['offer']) && is_string($brief['offer']) ? $brief['offer'] : '',
+    ];
+    $prompt = 'Propose 3-6 SEO support topics tightly related to this landing page: one TOFU (informational), ' .
+        'one or more MOFU (comparison/evaluation), one BOFU (quote/offer). Return only a JSON object ' .
+        'with topics: [{funnel:"tofu|mofu|bofu", keyword, title, angle}]. Use the requested language. ' .
+        'Match the LP market and intent; do not duplicate the LP keyword exactly, do not invent prices, ' .
+        'testimonials, certifications, or results. Plain text only. ' . wp_json_encode($context);
+    $answer = lpseo_ai_request($config, $prompt);
+    if (is_wp_error($answer)) {
+        return $answer;
+    }
+    $document = lpseo_decode_json_object($answer);
+    if (is_wp_error($document)) {
+        return $document;
+    }
+    return lpseo_topics_validate($document);
+}
+
+/** Register admin actions. */
 function lpseo_support_hook() {
     add_action('admin_post_lpseo_support_draft', 'lpseo_support_draft_action');
+    add_action('admin_post_lpseo_topics', 'lpseo_topics_action');
 }
 add_action('init', 'lpseo_support_hook');
 
@@ -155,7 +229,7 @@ function lpseo_support_draft_action() {
     }
     $brief = get_post_meta($post->ID, '_lpseo_brief', true);
     $brief = is_array($brief) ? $brief : [];
-    $topics = lpseo_support_topics($brief);
+    $topics = lpseo_support_topics($brief, $post->ID);
     $index = isset($_GET['topic']) && is_scalar($_GET['topic']) ? absint($_GET['topic']) : 0;
     $topic = $topics[$index] ?? $topics[0];
     $draft = lpseo_generate_support_article($post->ID, $brief, lpseo_settings(), $topic);
@@ -163,4 +237,20 @@ function lpseo_support_draft_action() {
         lpseo_return_to_editor($post, $draft->get_error_message());
     }
     lpseo_return_to_editor($post, 'Draf artikel support (' . $topic['funnel'] . ') dibuat di bawah LP ini.');
+}
+
+/** Admin action: generate related topics from the LP and store them. */
+function lpseo_topics_action() {
+    $post = lpseo_action_page('topics');
+    $brief = get_post_meta($post->ID, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    if (empty($brief['keyword'])) {
+        lpseo_return_to_editor($post, 'Simpan keyword target LP terlebih dahulu.');
+    }
+    $topics = lpseo_generate_topics($post->ID, $brief, lpseo_settings());
+    if (is_wp_error($topics)) {
+        lpseo_return_to_editor($post, $topics->get_error_message());
+    }
+    update_post_meta($post->ID, '_lpseo_topics', $topics);
+    lpseo_return_to_editor($post, count($topics) . ' topik terkait LP dibuat. Pilih topik lalu buat draf artikel.');
 }

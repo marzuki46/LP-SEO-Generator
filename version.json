@@ -1,9 +1,9 @@
 {
-  "version": "0.4.1",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.1/lp-seo-generator-0.4.1.zip",
+  "version": "0.4.2",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.2/lp-seo-generator-0.4.2.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>CTA: sumber WhatsApp (<code>https://wa.me/&lt;no&gt;</code>), kode afiliasi Amazon, atau URL manual — tidak perlu isi URL manual.</li><li>Brand utama dari Pengaturan dipakai bila brand khusus LP kosong; daftar brand tersimpan tetap tersedia.</li><li>Tombol <strong>Generate saran untuk form</strong> kini mengisi field kosong (juga ada fallback lokal bila provider belum aktif).</li><li>URL hierarkis <code>/jasa/website/solo/</code>: field Parent path + Slug, induk dibuat otomatis.</li><li><strong>Generate gambar AI</strong> via 9Router <code>/v1/images/generations</code> → gambar unggulan (juga otomatis saat generate saat model diisi).</li><li><strong>Content support</strong>: draf artikel TOFU/MOFU/BOFU ditulis AI sebagai child page, hanya setelah LP disetujui.</li></ul>"
+  "changelog": "<ul><li>Perintah <strong>Generate LP</strong> mudah ditemukan: tombol di Dashboard, Daftar LP (kolom Aksi), dan panel editor — AI yang menulis copy, user hanya input data.</li><li><strong>Price card 1–4 paket</strong>: isi nama, harga, ringkasan, fitur; AI menyusun copy kartu tanpa mengarang harga.</li><li><strong>Generate topik terkait LP</strong> dari Daftar LP / editor; lalu buat draf artikel TOFU/MOFU/BOFU per topik.</li><li>CTA WhatsApp/Amazon/manual, brand utama dari Pengaturan, permalink hierarkis, gambar AI, dan proteksi warna tema tetap tersedia.</li></ul>"
 }

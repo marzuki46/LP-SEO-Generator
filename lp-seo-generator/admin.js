@@ -8,6 +8,24 @@
     }
 
     ready(function () {
+        // Show only the selected number of price cards (1-4).
+        function applyPriceCards() {
+            var select = field('pricing_count');
+            var count = select ? parseInt(select.value, 10) : 1;
+            if (!count || count < 1) { count = 1; }
+            if (count > 4) { count = 4; }
+            document.querySelectorAll('[name^="lpseo_brief[price_"]').forEach(function (el) {
+                var match = el.getAttribute('name').match(/^lpseo_brief\[price_(\d+)_/);
+                var row = el.closest('tr');
+                if (row) { row.style.display = match && parseInt(match[1], 10) <= count ? '' : 'none'; }
+            });
+        }
+        var countSelect = field('pricing_count');
+        if (countSelect) {
+            countSelect.addEventListener('change', applyPriceCards);
+            applyPriceCards();
+        }
+
         var btn = document.getElementById('lpseo-suggest');
         if (!btn) { return; }
         var statusEl = document.querySelector('.lpseo-suggest-status');

@@ -84,6 +84,14 @@ if (!$lpseo_seo_plugin) {
         </header>
         <main id="lpseo-content">
             <?php the_content(); ?>
+            <?php
+            if (strpos($lpseo_content, 'lpseo-price-cards') === false) {
+                $lpseo_cards = lpseo_price_cards_html($lpseo_brief);
+                if ($lpseo_cards !== '') {
+                    echo $lpseo_cards; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper.
+                }
+            }
+            ?>
             <?php if ($lpseo_products) : ?>
                 <section id="lpseo-products" class="lpseo-section" aria-labelledby="lpseo-products-title">
                     <h2 id="lpseo-products-title"><?php echo esc_html($lpseo_english ? 'Compare the products' : 'Bandingkan produk'); ?></h2>

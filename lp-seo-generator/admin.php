@@ -8,7 +8,7 @@ define('LPSEO_TEXT_DOMAIN', 'lp-seo-generator');
  * ------------------------------------------------------------------------ */
 
 function lpseo_fields() {
-    return [
+    $fields = [
         'keyword' => ['Keyword target', 'text'],
         'market' => ['Kota atau pasar target', 'text'],
         'brand' => ['Nama brand khusus LP', 'text'],
@@ -25,12 +25,29 @@ function lpseo_fields() {
         'whatsapp_message' => ['Pesan WhatsApp awal (opsional)', 'textarea'],
         'amazon_affiliate_tag' => ['Kode afiliasi Amazon khusus LP (opsional)', 'text'],
         'cta' => ['URL CTA manual (dipakai bila sumber URL)', 'url'],
+        'pricing_count' => ['Jumlah price card (1–4)', ['1' => '1 kartu', '2' => '2 kartu', '3' => '3 kartu', '4' => '4 kartu']],
         'parent_path' => ['Jalur halaman induk (contoh: jasa/website → /jasa/website/solo/)', 'text'],
         'slug' => ['Slug halaman (contoh: solo)', 'text'],
         'image_prompt' => ['Prompt gambar AI khusus LP (opsional)', 'textarea'],
         'seo_title' => ['SEO title (opsional; default judul halaman)', 'text'],
         'seo_description' => ['Meta description SEO (opsional)', 'textarea'],
     ];
+    foreach (lpseo_price_card_fields() as $key => $definition) {
+        $fields[$key] = $definition;
+    }
+    return $fields;
+}
+
+/** Repeatable price card fields for up to 4 cards. */
+function lpseo_price_card_fields() {
+    $fields = [];
+    for ($i = 1; $i <= 4; $i++) {
+        $fields['price_' . $i . '_title'] = [sprintf('Paket %d — nama', $i), 'text'];
+        $fields['price_' . $i . '_price'] = [sprintf('Paket %d — harga / teks harga', $i), 'text'];
+        $fields['price_' . $i . '_desc'] = [sprintf('Paket %d — ringkasan', $i), 'textarea'];
+        $fields['price_' . $i . '_features'] = [sprintf('Paket %d — fitur (satu per baris)', $i), 'textarea'];
+    }
+    return $fields;
 }
 
 function lpseo_allowed_url_schemes() {
@@ -129,6 +146,7 @@ function lpseo_dashboard() {
     $total = count($pages);
     echo '<div class="wrap lpseo-admin"><h1>' . esc_html('Dashboard LP SEO Generator') . '</h1>';
     echo '<p class="lpseo-admin-intro">' . esc_html('Kelola landing page jasa lokal, brief, AI draft, review versi, SEO, dan kesiapan CSP dari satu tempat.') . '</p>';
+    echo '<p class="lpseo-hint">' . esc_html('Cara pakai: Buat Landing Page → isi data/brief → Simpan → klik Generate LP pada Daftar LP atau panel editor. AI yang menulis seluruh copy LP; Anda cukup memeriksa, menyetujui, dan menerbitkan.') . '</p>';
     echo '<p class="lpseo-admin-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) .
         '">' . esc_html('Buat Landing Page') . '</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-pages')) .
         '">' . esc_html('Lihat daftar LP') . '</a></p>';
@@ -207,7 +225,7 @@ function lpseo_list_pages() {
         '<th scope="col">' . esc_html('Landing page') . '</th><th scope="col">' . esc_html('Kategori') . '</th>' .
         '<th scope="col">' . esc_html('Kota') . '</th><th scope="col">' . esc_html('Bahasa') . '</th>' .
         '<th scope="col">' . esc_html('Status WordPress') . '</th><th scope="col">' . esc_html('Review') . '</th>' .
-        '<th scope="col">' . esc_html('Content support') . '</th></tr></thead><tbody>';
+        '<th scope="col">' . esc_html('Content support') . '</th><th scope="col">' . esc_html('Aksi') . '</th></tr></thead><tbody>';
     foreach ($rows as $row) {
         [$page, $brief] = $row;
         $approval = get_post_meta($page->ID, '_lpseo_approval', true);
@@ -224,7 +242,16 @@ function lpseo_list_pages() {
             '<td>' . esc_html($brief['language'] ?? '') . '</td>' .
             '<td>' . esc_html($status_obj ? $status_obj->label : $page->post_status) . '</td>' .
             '<td>' . ($approved ? '<span class="lpseo-badge lpseo-badge-ok">' . esc_html('Disetujui') . '</span>' : '<span class="lpseo-badge lpseo-badge-wait">' . esc_html('Menunggu review') . '</span>') . '</td><td>' .
-            (lpseo_can_generate_support($page->ID) ? '<span class="lpseo-badge lpseo-badge-ok">' . esc_html('Memenuhi syarat') . '</span>' : '<span class="lpseo-badge lpseo-badge-locked">' . esc_html('Terkunci') . '</span>') . '</td></tr>';
+            (lpseo_can_generate_support($page->ID) ? '<span class="lpseo-badge lpseo-badge-ok">' . esc_html('Memenuhi syarat') . '</span>' : '<span class="lpseo-badge lpseo-badge-locked">' . esc_html('Terkunci') . '</span>') . '</td>';
+        $lpseo_rev = lpseo_editor_revision($page);
+        echo '<td><a class="button button-small" href="' . esc_url(get_edit_post_link($page->ID, 'raw')) . '">' . esc_html('Buka') . '</a> ';
+        if (in_array($page->post_status, ['draft', 'pending'], true) && ($brief['offer'] ?? '') !== '') {
+            echo '<a class="button button-small button-primary" href="' . esc_url(lpseo_action_url($page, 'generate', $lpseo_rev)) . '">' . esc_html('Generate LP') . '</a> ';
+        }
+        if (!empty($brief['keyword'])) {
+            echo '<a class="button button-small" href="' . esc_url(lpseo_action_url($page, 'topics', $lpseo_rev)) . '">' . esc_html('Generate topik') . '</a>';
+        }
+        echo '</td></tr>';
     }
     echo '</tbody></table></div>';
 }
@@ -371,11 +398,24 @@ function lpseo_brief_box($post) {
         $brands[$selected_brand] = 'Profil sudah dihapus. Pilih brand pengganti.';
     }
     $fields['brand_profile'] = ['Profil brand', $brands];
+    $price_fields = lpseo_price_card_fields();
     foreach ($fields as $key => $definition) {
+        if (isset($price_fields[$key])) {
+            continue;
+        }
         $value = $brief[$key] ?? (is_array($definition[1]) ? array_key_first($definition[1]) : '');
         lpseo_input('lpseo_brief', $key, $definition, is_string($value) ? $value : '');
     }
     echo '</table>';
+    // Price cards: choose 1-4, AI turns supplied package data into card copy.
+    echo '<details class="lpseo-category lpseo-price-cards"' . (isset($brief['pricing_count']) ? ' open' : '') . '><summary><strong>' . esc_html('Price card (1–4 paket)') . '</strong></summary>';
+    echo '<p class="lpseo-hint">' . esc_html('Isi nama, harga, ringkasan, dan fitur per paket. AI menyusun copy kartu; harga tidak dikarang.') . '</p>';
+    echo '<table class="form-table" role="presentation">';
+    foreach ($price_fields as $key => $definition) {
+        $value = $brief[$key] ?? '';
+        lpseo_input('lpseo_brief', $key, $definition, is_string($value) ? $value : '');
+    }
+    echo '</table></details>';
     echo '<h3>' . esc_html('Data per kategori penawaran') . '</h3>';
     $active_type = $brief['type'] ?? 'service';
     foreach (lpseo_categories() as $type => $category) {
@@ -415,8 +455,11 @@ function lpseo_review_panel($post, array $brief) {
         (lpseo_can_generate_support($post->ID) ? esc_html('Syarat LP untuk CSP terpenuhi.') : esc_html('CSP membutuhkan LP terbit dengan versi yang disetujui.')) . '</p>';
     echo '<p class="lpseo-hint">' . esc_html('Preview dan edit isi halaman sebelum menyetujui. Generate AI mengganti isi draft yang tersimpan; approval tidak akan otomatis bertahan.') . '</p>';
 
+    echo '<p class="lpseo-hint">' . esc_html('Anda hanya mengisi data (keyword, kota, brand, penawaran, fakta, CTA, harga). Klik Generate LP — AI yang menyusun dan menulis copy tiap bagian.') . '</p>';
     if (in_array($post->post_status, ['draft', 'pending'], true) && ($brief['offer'] ?? '') !== '') {
-        lpseo_action_link($post, 'generate', 'Generate draft AI', lpseo_editor_revision($post));
+        lpseo_action_link($post, 'generate', 'Generate LP (AI menulis copy)', lpseo_editor_revision($post));
+    } else {
+        echo '<p class="lpseo-hint">' . esc_html('Simpan keyword, brand, dan brief penawaran dulu untuk mengaktifkan Generate LP.') . '</p>';
     }
     if (function_exists('lpseo_generate_image')) {
         lpseo_action_link($post, 'generate_image', 'Generate gambar AI', lpseo_editor_revision($post));
@@ -431,14 +474,15 @@ function lpseo_review_panel($post, array $brief) {
     // AI-written content support (child drafts) only after LP approval.
     if (lpseo_can_generate_support($post->ID) && function_exists('lpseo_support_topics')) {
         echo '<p><strong>' . esc_html('Content support — buat draf artikel AI') . '</strong></p>';
-        foreach (lpseo_support_topics($brief) as $lpseo_index => $lpseo_topic) {
+        lpseo_action_link($post, 'topics', 'Generate topik terkait LP', $revision);
+        foreach (lpseo_support_topics($brief, $post->ID) as $lpseo_index => $lpseo_topic) {
             $lpseo_url = add_query_arg([
                 'action' => 'lpseo_support_draft', 'page_id' => $post->ID,
                 'revision' => $revision, 'topic' => $lpseo_index,
             ], admin_url('admin-post.php'));
             $lpseo_url = wp_nonce_url($lpseo_url, 'lpseo_support_draft_' . $post->ID . '_' . $revision);
             echo '<a class="button" href="' . esc_url($lpseo_url) . '">' .
-                esc_html('Buat draf ' . strtoupper($lpseo_topic['funnel'])) . '</a> ';
+                esc_html('Buat draf ' . strtoupper($lpseo_topic['funnel']) . ': ' . ($lpseo_topic['title'] ?? '')) . '</a> ';
         }
         echo '<span class="lpseo-hint">' . esc_html('Draf anak disimpan di bawah LP; tidak otomatis terbit.') . '</span>';
     }
@@ -777,12 +821,16 @@ function lpseo_editor_revision($post) {
     ]));
 }
 
-function lpseo_action_link($post, $action, $label, $revision) {
-    $url = add_query_arg([
+function lpseo_action_url($post, $action, $revision, $extra = []) {
+    $args = array_merge([
         'action' => 'lpseo_' . $action, 'page_id' => $post->ID, 'revision' => $revision,
-    ], admin_url('admin-post.php'));
-    $url = wp_nonce_url($url, 'lpseo_' . $action . '_' . $post->ID . '_' . $revision);
-    echo '<a class="button lpseo-action" href="' . esc_url($url) . '">' . esc_html($label) . '</a> ';
+    ], $extra);
+    $url = add_query_arg($args, admin_url('admin-post.php'));
+    return wp_nonce_url($url, 'lpseo_' . $action . '_' . $post->ID . '_' . $revision);
+}
+
+function lpseo_action_link($post, $action, $label, $revision) {
+    echo '<a class="button lpseo-action" href="' . esc_url(lpseo_action_url($post, $action, $revision)) . '">' . esc_html($label) . '</a> ';
 }
 
 function lpseo_return_to_editor($post, $message) {

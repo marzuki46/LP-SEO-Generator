@@ -218,3 +218,24 @@ expect(is_array($article) && $article['title'] === 'Judul', 'Support article val
 expect(is_wp_error(lpseo_support_validate(['intro' => 'x'], 'Fallback')), 'Support article incomplete rejected');
 echo "v0.4 CTA/brand/image/support OK\n";
 
+/* v0.4.2: price cards + topic generation. */
+$cards = [
+    'type' => 'service', 'pricing_count' => '2',
+    'price_1_title' => 'Paket Dasar', 'price_1_price' => 'Rp 500rb', 'price_1_desc' => 'Website sederhana',
+    'price_1_features' => "1 halaman\nForm kontak",
+    'price_2_title' => 'Paket Bisnis', 'price_2_price' => 'Rp 1jt', 'price_2_desc' => 'Website lengkap', 'price_2_features' => '5 halaman',
+];
+expect(count(lpseo_price_cards_data($cards)) === 2, 'Price card count');
+$card_html = lpseo_price_cards_html($cards);
+expect(strpos($card_html, 'Paket Dasar') !== false && strpos($card_html, '<li>Form kontak</li>') !== false, 'Price card rendered');
+expect(strpos($card_html, 'Paket 3') === false, 'Unselected price card hidden');
+$injected = lpseo_inject_price_cards('<section id="lpseo-pricing"><h2>Harga</h2></section>', '<div class="lpseo-price-cards">x</div>');
+expect(strpos($injected, '<h2>Harga</h2><div class="lpseo-price-cards">x</div></section>') !== false, 'Price cards inside pricing');
+$valid_topics = lpseo_topics_validate(['topics' => [
+    ['funnel' => 'tofu', 'keyword' => 'cara pilih web solo', 'title' => 'Cara Pilih Web', 'angle' => 'edukasi'],
+    ['funnel' => 'bofu', 'keyword' => 'penawaran web solo', 'title' => 'Penawaran Web'],
+]]);
+expect(is_array($valid_topics) && count($valid_topics) === 2, 'AI topics validated');
+expect(is_wp_error(lpseo_topics_validate(['topics' => [['funnel' => 'x', 'title' => 'A', 'keyword' => 'b']]])), 'Invalid funnel rejected');
+echo "v0.4.2 price cards/topics OK\n";
+

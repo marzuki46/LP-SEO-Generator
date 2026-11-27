@@ -155,6 +155,15 @@
 .lpseo-hero-cta { margin-top: var(--lpseo-space-4); }
 .lpseo-cta-wrap { margin: var(--lpseo-space-4) 0 0; }
 
+/* Price cards */
+.lpseo-price-cards { display: grid; gap: var(--lpseo-space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin: var(--lpseo-space-4) 0; }
+.lpseo-price-card { display: flex; flex-direction: column; gap: var(--lpseo-space-2); padding: var(--lpseo-space-6); background: var(--lpseo-surface); border: 1px solid var(--lpseo-border); border-radius: var(--lpseo-radius); }
+.lpseo-price-card h3 { margin: 0; font-size: 1.2rem; }
+.lpseo-price-card .lpseo-price { font-size: 1.6rem; font-weight: 750; margin: 0; color: var(--lpseo-brand) !important; }
+.lpseo-price-card ul { margin: .25rem 0 0; padding-left: 1.15rem; }
+.lpseo-price-card li { margin: .25rem 0; }
+#lpseo-pricing .lpseo-price-cards { margin-bottom: 0; }
+
 /* Products */
 .lpseo-products { display: grid; gap: var(--lpseo-space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .lpseo-products article { padding: var(--lpseo-space-4); background: var(--lpseo-card-bg); border-radius: .75rem; border: 1px solid var(--lpseo-border); }

@@ -21,6 +21,19 @@ jobs:
       - name: Contract tests
         run: php uji-lp.php
 
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          coverage: none
+          tools: composer:v2
+
+      - name: Install PHPUnit
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Unit tests
+        run: composer test:unit
+
       - name: Validate version manifest
         shell: bash
         run: python3 -c "import json; d=json.load(open('version.json')); assert d['version'].count('.')==2; assert d['package'].startswith('https://')"

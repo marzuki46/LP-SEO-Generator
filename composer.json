@@ -1,0 +1,23 @@
+{
+  "name": "marzuki46/lp-seo-generator",
+  "description": "WordPress plugin: AI-assisted local SEO landing pages",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=7.4"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^9.6"
+  },
+  "scripts": {
+    "test:contract": "php uji-lp.php",
+    "test:unit": "phpunit -c phpunit.xml.dist",
+    "test": [
+      "@test:contract",
+      "@test:unit"
+    ]
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

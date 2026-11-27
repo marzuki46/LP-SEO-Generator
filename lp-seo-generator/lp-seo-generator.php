@@ -2,18 +2,20 @@
 /**
  * Plugin Name: LP SEO Generator
  * Description: Generate and review landing pages for individual SEO silos.
- * Version: 0.3.0
+ * Version: 0.4.0
  * Requires PHP: 7.4
  * Text Domain: lp-seo-generator
  */
 defined('ABSPATH') || exit;
 
-define('LPSEO_VERSION', '0.3.0');
+define('LPSEO_VERSION', '0.4.0');
 define('LPSEO_PLUGIN_FILE', __FILE__);
 
 require_once __DIR__ . '/categories.php';
 require_once __DIR__ . '/generation.php';
 require_once __DIR__ . '/admin.php';
+require_once __DIR__ . '/media.php';
+require_once __DIR__ . '/support.php';
 require_once __DIR__ . '/update.php';
 
 /** Global settings, always an array. */
@@ -36,11 +38,16 @@ function lpseo_brand($brief, $settings) {
     }
     $profile = isset($brief['brand_profile']) && is_string($brief['brand_profile']) ? $brief['brand_profile'] : '';
     $brands = isset($settings['brands']) && is_array($settings['brands']) ? $settings['brands'] : [];
-    $custom = isset($brief['brand']) && is_string($brief['brand']) ? $brief['brand'] : '';
+    $custom = isset($brief['brand']) && is_string($brief['brand']) ? trim($brief['brand']) : '';
+    $main = isset($settings['brand']) && is_string($settings['brand']) ? trim($settings['brand']) : '';
     if ($profile === '') {
-        return $custom;
+        // Empty profile = brand set in main Settings; per-LP name only overrides when present.
+        return $custom !== '' ? $custom : $main;
     }
-    return isset($brands[$profile]) && is_string($brands[$profile]) ? $brands[$profile] : '';
+    if (isset($brands[$profile]) && is_string($brands[$profile])) {
+        return $brands[$profile];
+    }
+    return $main;
 }
 
 /**

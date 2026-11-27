@@ -51,14 +51,20 @@
             fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: data })
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
-                    if (!res || !res.success) { setStatus(i18n.error || ''); return; }
+                    if (!res || !res.success) {
+                        var msg = res && res.data && res.data.message ? res.data.message : (i18n.error || '');
+                        setStatus(msg);
+                        return;
+                    }
                     var s = res.data || {};
                     var changed = false;
                     ['keyword', 'market', 'brand', 'offer', 'seo_title', 'seo_description', 'framework']
                         .forEach(function (k) { if (setField(k, s[k])) { changed = true; } });
                     var cf = s.category_fields || {};
                     Object.keys(cf).forEach(function (k) { if (setField(currentType + '_' + k, cf[k])) { changed = true; } });
-                    setStatus(changed ? (i18n.done || '') : (i18n.nothing || ''));
+                    var done = changed ? (i18n.done || '') : (i18n.nothing || '');
+                    if (s.source === 'local') { done += ' ' + (i18n.local || '').trim(); }
+                    setStatus(done);
                 })
                 .catch(function () { setStatus(i18n.error || ''); })
                 .then(function () { btn.disabled = false; });

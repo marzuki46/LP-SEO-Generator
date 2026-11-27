@@ -4,7 +4,7 @@ Tags: landing page, seo, ai, local seo, silo
 Requires at least: 5.6
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.3.0
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,14 @@ LP SEO Generator adds a "Landing Page SEO" panel to native WordPress Pages, an L
 Updates are published as GitHub Releases on https://github.com/marzuki46/LP-SEO-Generator with a `lp-seo-generator-*.zip` asset and a `version.json` manifest. Once a newer version is published, **Dashboard → Plugins** shows **Update now** (one click, no manual upload), or use **Cek update**. No credentials are stored for public repos; optional `LPSEO_GITHUB_TOKEN` for private repos.
 
 == Changelog ==
+
+= 0.4.0 =
+* CTA source: WhatsApp number in brief -> https://wa.me/<number>, Amazon affiliate tag / curated product, or manual URL.
+* Main brand from Settings used when per-LP brand is empty; saved brand profiles still selectable.
+* "Generate saran untuk form" fills empty fields (local fallback when no AI provider configured).
+* Hierarchical permalink /jasa/website/solo/: Parent path + Slug fields; parent pages created automatically.
+* AI hero image via 9Router /v1/images/generations, saved as featured image; optional auto on Generate.
+* AI-written content support drafts (TOFU/MOFU/BOFU child pages) after LP approval.
 
 = 0.3.0 =
 * Tombol **Generate saran untuk form** (`wp_ajax_lpseo_suggest`, nonce + capability, sanitized, no invented facts, fills empty fields only, no auto-save).

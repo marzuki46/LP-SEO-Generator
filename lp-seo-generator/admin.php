@@ -20,7 +20,14 @@ function lpseo_fields() {
         'language' => ['Bahasa', ['id-ID' => 'Indonesia', 'en-US' => 'English (US)']],
         'provider' => ['Provider AI', ['gemini' => 'Gemini', 'router' => '9Router']],
         'brand_link' => ['Tujuan tautan brand dalam artikel', ['landing' => 'LP ini', 'root' => 'Root domain']],
-        'cta' => ['URL CTA', 'url'],
+        'cta_source' => ['Sumber tombol CTA', ['url' => 'URL manual', 'whatsapp' => 'WhatsApp dari no. di brief', 'amazon' => 'Produk/kode afiliasi Amazon', 'auto' => 'Otomatis (WhatsApp bila ada, selain itu URL)']],
+        'whatsapp_number' => ['Nomor WhatsApp (contoh 08123456789 atau +628123456789)', 'text'],
+        'whatsapp_message' => ['Pesan WhatsApp awal (opsional)', 'textarea'],
+        'amazon_affiliate_tag' => ['Kode afiliasi Amazon khusus LP (opsional)', 'text'],
+        'cta' => ['URL CTA manual (dipakai bila sumber URL)', 'url'],
+        'parent_path' => ['Jalur halaman induk (contoh: jasa/website → /jasa/website/solo/)', 'text'],
+        'slug' => ['Slug halaman (contoh: solo)', 'text'],
+        'image_prompt' => ['Prompt gambar AI khusus LP (opsional)', 'textarea'],
         'seo_title' => ['SEO title (opsional; default judul halaman)', 'text'],
         'seo_description' => ['Meta description SEO (opsional)', 'textarea'],
     ];
@@ -65,6 +72,7 @@ add_action('admin_enqueue_scripts', function ($hook) {
             'error' => 'Gagal membuat saran. Periksa konfigurasi provider dan coba lagi.',
             'done' => 'Saran terisi pada field kosong. Tinjau dan edit sebelum menyimpan.',
             'nothing' => 'Tidak ada saran baru.',
+            'local' => ' (saran lokal: provider AI belum terkonfigurasi).',
         ],
     ]);
 });
@@ -240,9 +248,12 @@ add_action('admin_init', function () {
         $input = is_array($input) ? $input : [];
         $old = lpseo_settings();
         $settings = [];
-        foreach (['gemini_model', 'router_model'] as $field) {
+        foreach (['gemini_model', 'router_model', 'image_model', 'image_size'] as $field) {
             $settings[$field] = isset($input[$field]) && is_string($input[$field]) ? sanitize_text_field($input[$field]) : '';
         }
+        $settings['brand'] = isset($input['brand']) && is_string($input['brand']) ? sanitize_text_field($input['brand']) : '';
+        $tag = isset($input['amazon_affiliate_tag']) && is_string($input['amazon_affiliate_tag']) ? sanitize_text_field($input['amazon_affiliate_tag']) : '';
+        $settings['amazon_affiliate_tag'] = preg_match('/^[A-Za-z0-9_-]*$/', $tag) ? $tag : '';
         foreach (['gemini', 'router'] as $provider) {
             $field = $provider . '_key';
             $new_key = isset($input[$field]) && is_string($input[$field]) ? sanitize_text_field($input[$field]) : '';
@@ -277,10 +288,14 @@ function lpseo_settings_page() {
     settings_fields('lpseo');
     echo '<table class="form-table lpseo-settings-table" role="presentation">';
     $fields = [
+        'brand' => ['Brand utama (dipakai LP bila brand khusus kosong)', 'text'],
         'brief' => ['Brief brand global', 'textarea'], 'brands' => ['Brand tersimpan (satu nama per baris)', 'textarea'],
         'gemini_model' => ['Model Gemini', 'text'], 'gemini_key' => ['API key Gemini', 'password'],
         'router_url' => ['Base URL HTTPS 9Router (termasuk /v1 jika diperlukan)', 'url'],
         'router_model' => ['Model 9Router', 'text'], 'router_key' => ['API key 9Router', 'password'],
+        'image_model' => ['Model gambar 9Router (mis. gemini/gemini-3-pro-image-preview)', 'text'],
+        'image_size' => ['Ukuran gambar (mis. 1024x1024)', 'text'],
+        'amazon_affiliate_tag' => ['Kode afiliasi Amazon (tag)', 'text'],
     ];
     foreach ($fields as $key => $definition) {
         $value = $settings[$key] ?? '';
@@ -403,11 +418,29 @@ function lpseo_review_panel($post, array $brief) {
     if (in_array($post->post_status, ['draft', 'pending'], true) && ($brief['offer'] ?? '') !== '') {
         lpseo_action_link($post, 'generate', 'Generate draft AI', lpseo_editor_revision($post));
     }
+    if (function_exists('lpseo_generate_image')) {
+        lpseo_action_link($post, 'generate_image', 'Generate gambar AI', lpseo_editor_revision($post));
+        echo '<span class="lpseo-hint">' . esc_html('Gambar dibuat via 9Router lalu dipasang sebagai gambar unggulan. Perlu model+gambar di Pengaturan.') . '</span>';
+    }
     if ($revision !== '' && !$approved && $can_publish) {
         lpseo_action_link($post, 'approve', 'Setujui versi LP ini', $revision);
     }
     if ($approved && $can_publish) {
         lpseo_action_link($post, 'revoke', 'Cabut persetujuan', $revision);
+    }
+    // AI-written content support (child drafts) only after LP approval.
+    if (lpseo_can_generate_support($post->ID) && function_exists('lpseo_support_topics')) {
+        echo '<p><strong>' . esc_html('Content support — buat draf artikel AI') . '</strong></p>';
+        foreach (lpseo_support_topics($brief) as $lpseo_index => $lpseo_topic) {
+            $lpseo_url = add_query_arg([
+                'action' => 'lpseo_support_draft', 'page_id' => $post->ID,
+                'revision' => $revision, 'topic' => $lpseo_index,
+            ], admin_url('admin-post.php'));
+            $lpseo_url = wp_nonce_url($lpseo_url, 'lpseo_support_draft_' . $post->ID . '_' . $revision);
+            echo '<a class="button" href="' . esc_url($lpseo_url) . '">' .
+                esc_html('Buat draf ' . strtoupper($lpseo_topic['funnel'])) . '</a> ';
+        }
+        echo '<span class="lpseo-hint">' . esc_html('Draf anak disimpan di bawah LP; tidak otomatis terbit.') . '</span>';
     }
 
     // Approval audit detail.
@@ -486,7 +519,76 @@ function lpseo_record_audit($post_id, $event, $revision, $note = '') {
  * Save brief
  * ------------------------------------------------------------------------ */
 
+/** Create/reuse the parent chain `jasa/website` so the LP URL is /jasa/website/solo/. */
+function lpseo_ensure_parent_page($path, $parent_id = 0) {
+    if (!is_string($path) || trim($path) === '') {
+        return (int) $parent_id;
+    }
+    $parts = explode('/', trim($path, '/'));
+    $id = (int) $parent_id;
+    foreach ($parts as $part) {
+        $slug = sanitize_title($part);
+        if ($slug === '') {
+            continue;
+        }
+        $found = get_posts([
+            'post_type' => 'page', 'post_status' => 'any', 'numberposts' => 1,
+            'name' => $slug, 'post_parent' => $id, 'suppress_filters' => true,
+        ]);
+        if ($found) {
+            $id = (int) $found[0]->ID;
+            continue;
+        }
+        $label = ucwords(str_replace('-', ' ', $slug));
+        $new_id = wp_insert_post([
+            'post_title' => $label, 'post_name' => $slug, 'post_type' => 'page',
+            'post_status' => 'publish', 'post_parent' => $id,
+        ], true);
+        if (is_wp_error($new_id)) {
+            return 0;
+        }
+        $id = (int) $new_id;
+    }
+    return $id;
+}
+
+/** Apply hierarchical slug + parent from the brief (without recursion). */
+function lpseo_apply_url_structure($post_id, array $brief) {
+    if (!empty($GLOBALS['lpseo_applying_url'])) {
+        return;
+    }
+    $type = isset($brief['type']) && is_string($brief['type']) ? $brief['type'] : 'service';
+    $parent_path = isset($brief['parent_path']) && is_string($brief['parent_path']) ? trim($brief['parent_path']) : '';
+    $slug = isset($brief['slug']) && is_string($brief['slug']) ? trim($brief['slug']) : '';
+    // Defaults for a service LP: /jasa/website/<market>/
+    if ($parent_path === '' && $type === 'service') {
+        $parent_path = 'jasa/website';
+    }
+    if ($slug === '' && !empty($brief['market']) && is_string($brief['market'])) {
+        $slug = sanitize_title($brief['market']);
+    }
+    $update = [];
+    if ($parent_path !== '') {
+        $parent_id = lpseo_ensure_parent_page($parent_path);
+        if ($parent_id) {
+            $update['post_parent'] = $parent_id;
+        }
+    }
+    if ($slug !== '') {
+        $update['post_name'] = sanitize_title($slug);
+    }
+    if (!$update) {
+        return;
+    }
+    $GLOBALS['lpseo_applying_url'] = true;
+    wp_update_post(wp_slash(array_merge(['ID' => $post_id], $update)));
+    unset($GLOBALS['lpseo_applying_url']);
+}
+
 add_action('save_post_page', function ($post_id) {
+    if (!empty($GLOBALS['lpseo_applying_url'])) {
+        return;
+    }
     if (!isset($_POST['lpseo_nonce'], $_POST['lpseo_brief']) ||
         !is_string($_POST['lpseo_nonce']) || !is_array($_POST['lpseo_brief']) ||
         !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['lpseo_nonce'])), 'lpseo_save') ||
@@ -532,7 +634,12 @@ add_action('save_post_page', function ($post_id) {
     }
     $brief['category_inputs'] = $category_inputs;
     $brief['category_facts'] = $category_inputs[$brief['type']] ?? [];
+    // Amazon affiliate tag: only safe token characters.
+    if (isset($brief['amazon_affiliate_tag']) && !preg_match('/^[A-Za-z0-9_-]*$/', $brief['amazon_affiliate_tag'])) {
+        $brief['amazon_affiliate_tag'] = '';
+    }
     update_post_meta($post_id, '_lpseo_brief', wp_slash($brief));
+    lpseo_apply_url_structure($post_id, $brief);
 });
 
 /* --------------------------------------------------------------------------
@@ -562,6 +669,13 @@ add_action('admin_post_lpseo_generate', function () {
     $result = wp_update_post(wp_slash(['ID' => $post->ID, 'post_content' => $content]), true);
     if (is_wp_error($result)) {
         lpseo_return_to_editor($post, 'Gagal menyimpan draft AI.');
+    }
+    // Optional automatic hero image when image model is configured.
+    if (!has_post_thumbnail($post->ID) && !empty($settings['image_model'])) {
+        $image_id = lpseo_generate_image($post->ID, $brief, $settings);
+        if (!is_wp_error($image_id)) {
+            set_post_thumbnail($post->ID, (int) $image_id);
+        }
     }
     delete_post_meta($post->ID, '_lpseo_approval');
     lpseo_return_to_editor($post, 'Draft AI tersimpan. Buka Preview dan periksa kontennya.');

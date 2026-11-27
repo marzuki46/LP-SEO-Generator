@@ -197,3 +197,24 @@ expect(lpseo_sanitize_update_manifest(['version' => '0.4.0', 'package' => 'http:
 expect(lpseo_sanitize_update_manifest(['version' => '0.4.0']) === [], 'Reject missing package');
 echo "GitHub updater manifest OK\n";
 
+/* v0.4: CTA source, brand settings, AI image + support article. */
+expect(lpseo_resolve_cta(['cta_source' => 'whatsapp', 'whatsapp_number' => '+62 812-3456-7890', 'whatsapp_message' => 'Halo']) === 'https://wa.me/6281234567890?text=Halo', 'WhatsApp CTA');
+expect(lpseo_resolve_cta(['type' => 'service', 'cta_source' => 'url', 'cta' => 'https://x.test/c']) === 'https://x.test/c', 'Manual URL CTA');
+$amz = lpseo_resolve_cta([
+    'type' => 'amazon', 'amazon_affiliate_tag' => 'marzuki-21',
+    'category_facts' => ['catalog' => "Item A | https://www.amazon.com/dp/B000000001 | Verified A"],
+]);
+expect(strpos($amz, 'tag=marzuki-21') !== false, 'Amazon affiliate tag CTA');
+expect(lpseo_brand(['brand' => ''], ['brand' => 'Marzuki Studio']) === 'Marzuki Studio', 'Brand from main settings');
+expect(lpseo_brand(['brand' => 'Lokal'], ['brand' => 'Marzuki Studio']) === 'Lokal', 'Per-LP brand overrides main');
+$png = "\x89PNG\r\n\x1a\n" . str_repeat('x', 20);
+expect(lpseo_image_mime($png) === 'image/png' && lpseo_image_mime('not-an-image') === '', 'Image byte validation');
+expect(strpos(lpseo_image_prompt(['keyword' => 'Website Solo', 'market' => 'Solo', 'offer' => 'Jasa web'], []), 'Website Solo') !== false, 'Image prompt from brief');
+$topics = lpseo_support_topics(['keyword' => 'jasa website', 'market' => 'Solo']);
+expect(count($topics) === 3 && $topics[0]['funnel'] === 'tofu' && $topics[2]['funnel'] === 'bofu', 'Support topic plan');
+$article = lpseo_support_validate(['schema_version' => 1, 'title' => 'Judul', 'intro' => 'Pembuka',
+    'sections' => [['heading' => 'H2', 'paragraphs' => ['<script>x</script>']]], 'conclusion' => 'Simpulan'], 'Fallback');
+expect(is_array($article) && $article['title'] === 'Judul', 'Support article validated');
+expect(is_wp_error(lpseo_support_validate(['intro' => 'x'], 'Fallback')), 'Support article incomplete rejected');
+echo "v0.4 CTA/brand/image/support OK\n";
+

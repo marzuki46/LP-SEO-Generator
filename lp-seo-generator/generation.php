@@ -199,17 +199,79 @@ function lpseo_render_sections(array $validated, array $sections) {
     return $html;
 }
 
-/** Build the localized CTA block for a brief. */
-function lpseo_cta_html(array $brief) {
+/**
+ * Resolve the CTA destination from the brief.
+ * - whatsapp: `https://wa.me/<digits>` from `whatsapp_number` (+ optional `whatsapp_message`).
+ * - amazon: first verified catalog product URL, or Amazon search, with affiliate tag.
+ * - url: explicit CTA URL (legacy).
+ */
+function lpseo_resolve_cta(array $brief, array $settings = []) {
+    $type = isset($brief['type']) && is_string($brief['type']) ? $brief['type'] : 'service';
+    $source = isset($brief['cta_source']) && is_string($brief['cta_source']) ? $brief['cta_source'] : 'url';
+
+    if ($source === 'whatsapp' || ($source === 'auto' && $type !== 'amazon' && !empty($brief['whatsapp_number']))) {
+        $number = isset($brief['whatsapp_number']) && is_string($brief['whatsapp_number']) ? $brief['whatsapp_number'] : '';
+        $digits = preg_replace('/\D+/', '', $number);
+        if (is_string($digits) && $digits !== '') {
+            $url = 'https://wa.me/' . $digits;
+            $message = isset($brief['whatsapp_message']) && is_string($brief['whatsapp_message']) ? trim($brief['whatsapp_message']) : '';
+            if ($message !== '') {
+                $url .= '?text=' . rawurlencode($message);
+            }
+            return $url;
+        }
+        return '';
+    }
+
+    if ($source === 'amazon' || $type === 'amazon') {
+        return lpseo_amazon_cta_url($brief, $settings);
+    }
+
     $cta = $brief['cta'] ?? '';
-    if (!is_string($cta) || trim($cta) === '') {
+    return is_string($cta) ? trim($cta) : '';
+}
+
+/** Amazon CTA from curated catalog + affiliate tag ("kode amazon"). */
+function lpseo_amazon_cta_url(array $brief, array $settings = []) {
+    $tag = isset($brief['amazon_affiliate_tag']) && is_string($brief['amazon_affiliate_tag'])
+        ? trim($brief['amazon_affiliate_tag']) : '';
+    if ($tag === '' && isset($settings['amazon_affiliate_tag']) && is_string($settings['amazon_affiliate_tag'])) {
+        $tag = trim($settings['amazon_affiliate_tag']);
+    }
+    $tag = preg_match('/^[A-Za-z0-9_-]+$/', $tag) ? $tag : '';
+
+    $catalog = isset($brief['category_facts']['catalog']) && is_string($brief['category_facts']['catalog'])
+        ? $brief['category_facts']['catalog'] : '';
+    $products = lpseo_amazon_products($catalog);
+    $url = '';
+    if (!is_wp_error($products) && $products) {
+        $url = $products[0]['url'];
+    }
+    if ($url === '' && $tag !== '') {
+        $keyword = isset($brief['keyword']) && is_string($brief['keyword']) ? $brief['keyword'] : '';
+        $url = 'https://www.amazon.com/s?k=' . rawurlencode($keyword);
+    }
+    if ($url === '') {
+        return '';
+    }
+    if ($tag !== '') {
+        $url .= (strpos($url, '?') === false ? '?' : '&') . 'tag=' . rawurlencode($tag);
+    }
+    return $url;
+}
+
+/** Build the localized CTA block for a brief. */
+function lpseo_cta_html(array $brief, array $settings = []) {
+    $cta = lpseo_resolve_cta($brief, $settings);
+    if ($cta === '') {
         return '';
     }
     $type = $brief['type'] ?? 'service';
     $language = ($brief['language'] ?? 'id-ID') === 'en-US' ? 'en-US' : 'id-ID';
     $category = lpseo_category(is_string($type) ? $type : 'service');
     $label = $category['cta'][$language === 'en-US' ? 1 : 0];
-    return '<p class="lpseo-cta-wrap"><a class="lpseo-cta" href="' . esc_url($cta) . '">' . esc_html($label) . '</a></p>';
+    $rel = $type === 'amazon' ? ' rel="sponsored noopener" target="_blank"' : '';
+    return '<p class="lpseo-cta-wrap"><a class="lpseo-cta"' . $rel . ' href="' . esc_url($cta) . '">' . esc_html($label) . '</a></p>';
 }
 
 /** Insert the CTA at the end of the first and last section. */
@@ -301,7 +363,7 @@ function lpseo_generate_page(array $brief, array $settings) {
     }
 
     $html = lpseo_render_sections($validated, $sections);
-    $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language]));
+    $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
     return "<!-- wp:html -->\n" . $html . '<!-- /wp:html -->';
 }
 
@@ -317,10 +379,41 @@ function lpseo_generate_page(array $brief, array $settings) {
  *
  * @return array|WP_Error
  */
+/** Local fallback so "Generate saran" still fills ideas without a configured provider. */
+function lpseo_suggest_fallback(array $brief, array $settings, $post_title = '') {
+    $type = isset($brief['type']) && is_string($brief['type']) ? $brief['type'] : 'service';
+    if (!in_array($type, ['service', 'digital', 'physical', 'amazon'], true)) {
+        $type = 'service';
+    }
+    $language = ($brief['language'] ?? 'id-ID') === 'en-US' ? 'en-US' : 'id-ID';
+    $category = lpseo_category($type);
+    $category_keys = array_keys(isset($category['facts']) && is_array($category['facts']) ? $category['facts'] : []);
+    $title = is_string($post_title) ? trim($post_title) : '';
+    $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
+
+    $doc = [
+        'keyword' => $str($brief['keyword'] ?? '') !== '' ? $str($brief['keyword'] ?? '') : $title,
+        'market' => $str($brief['market'] ?? ''),
+        'brand' => lpseo_brand($brief, $settings),
+        'offer' => $str($brief['offer'] ?? ''),
+        'framework' => $str($brief['framework'] ?? '') !== '' ? $str($brief['framework'] ?? '') : 'aida',
+        'seo_title' => $str($brief['seo_title'] ?? '') !== '' ? $str($brief['seo_title'] ?? '') : $title,
+        'seo_description' => $str($brief['offer'] ?? ''),
+        'category_fields' => [],
+    ];
+    foreach ($category_keys as $key) {
+        $doc['category_fields'][$key] = in_array($key, ['pricing', 'proof', 'catalog'], true)
+            ? '' : $str($brief['category_facts'][$key] ?? '');
+    }
+    $suggestion = lpseo_sanitize_suggestion($doc, $type, $category_keys, $language);
+    $suggestion['source'] = 'local';
+    return $suggestion;
+}
+
 function lpseo_suggest_brief(array $brief, array $settings, $post_title = '') {
     $config = lpseo_ai_provider($brief, $settings);
     if (is_wp_error($config)) {
-        return $config;
+        return lpseo_suggest_fallback($brief, $settings, $post_title);
     }
     $type = isset($brief['type']) && is_string($brief['type']) ? $brief['type'] : 'service';
     if (!in_array($type, ['service', 'digital', 'physical', 'amazon'], true)) {
@@ -362,13 +455,15 @@ function lpseo_suggest_brief(array $brief, array $settings, $post_title = '') {
 
     $answer = lpseo_ai_request($config, $prompt);
     if (is_wp_error($answer)) {
-        return $answer;
+        return lpseo_suggest_fallback($brief, $settings, $post_title);
     }
     $document = lpseo_decode_json_object($answer);
     if (is_wp_error($document)) {
-        return $document;
+        return lpseo_suggest_fallback($brief, $settings, $post_title);
     }
-    return lpseo_sanitize_suggestion($document, $type, $category_keys, $language);
+    $suggestion = lpseo_sanitize_suggestion($document, $type, $category_keys, $language);
+    $suggestion['source'] = 'ai';
+    return $suggestion;
 }
 
 /** Sanitize an AI suggestion; never trust provider output. */

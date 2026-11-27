@@ -8,6 +8,8 @@ $lpseo_type = isset($lpseo_brief['type']) && is_string($lpseo_brief['type']) ? $
 $lpseo_category = lpseo_category($lpseo_type);
 $lpseo_settings = lpseo_settings();
 $lpseo_brand = lpseo_brand($lpseo_brief, $lpseo_settings);
+$lpseo_cta = lpseo_resolve_cta($lpseo_brief, $lpseo_settings);
+$lpseo_cta_rel = $lpseo_type === 'amazon' ? ' rel="sponsored noopener" target="_blank"' : '';
 
 // Offer/Penawaran label keyed to first category section.
 $lpseo_offer_section = array_key_first($lpseo_category['sections']);
@@ -69,8 +71,8 @@ if (!$lpseo_seo_plugin) {
                 <?php if ($lpseo_type === 'amazon') : ?>
                     <p class="lpseo-disclosure"><?php echo esc_html($lpseo_english ? 'As an Amazon Associate I earn from qualifying purchases.' : 'Sebagai Amazon Associate, saya memperoleh komisi dari pembelian yang memenuhi syarat.'); ?></p>
                 <?php endif; ?>
-                <?php if (!empty($lpseo_brief['cta'])) : ?>
-                    <p class="lpseo-hero-cta"><a class="lpseo-cta" href="<?php echo esc_url($lpseo_brief['cta']); ?>"><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?></a></p>
+                <?php if ($lpseo_cta !== '') : ?>
+                    <p class="lpseo-hero-cta"><a class="lpseo-cta"<?php echo $lpseo_cta_rel; ?> href="<?php echo esc_url($lpseo_cta); ?>"><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?></a></p>
                 <?php endif; ?>
             </div>
             <?php
@@ -106,8 +108,8 @@ if (!$lpseo_seo_plugin) {
                     <p><a href="<?php echo esc_url($lpseo_url); ?>"><?php echo esc_html($lpseo_label); ?></a></p>
                 <?php endforeach; ?>
             </div>
-            <?php if (!empty($lpseo_brief['cta'])) : ?>
-                <div><a class="lpseo-cta" href="<?php echo esc_url($lpseo_brief['cta']); ?>">
+            <?php if ($lpseo_cta !== '') : ?>
+                <div><a class="lpseo-cta"<?php echo $lpseo_cta_rel; ?> href="<?php echo esc_url($lpseo_cta); ?>">
                     <?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?>
                 </a></div>
             <?php endif; ?>

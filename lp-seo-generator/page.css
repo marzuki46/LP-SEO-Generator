@@ -116,6 +116,13 @@
 .lpseo-page img { display: block; max-width: 100%; height: auto; border-radius: var(--lpseo-radius); }
 .lpseo-cover { width: 100%; }
 
+/* Protect standalone LP colors from active theme styles (dark/light). */
+.lpseo-document, .lpseo-page h1, .lpseo-page h2, .lpseo-page h3,
+.lpseo-page p, .lpseo-page li, .lpseo-page strong { color: var(--lpseo-ink) !important; }
+#lpseo-hero, #lpseo-hero h2, #lpseo-hero p { color: var(--lpseo-hero-ink) !important; }
+.lpseo-page .lpseo-brand { color: var(--lpseo-brand) !important; }
+.lpseo-page .lpseo-meta, .lpseo-page .lpseo-disclosure { color: var(--lpseo-muted) !important; }
+
 /* Sections */
 .lpseo-section {
     margin: var(--lpseo-space-4) 0;

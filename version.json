@@ -1,9 +1,9 @@
 {
-  "version": "0.4.4",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.4/lp-seo-generator-0.4.4.zip",
+  "version": "0.4.5",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.5/lp-seo-generator-0.4.5.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li><strong>Dashboard Topik</strong> dibuka dari satu LP: tambah manual, ide AI, tab Ide/Disetujui/Terpakai/Ditolak/Semua, aksi Approve/Tolak/Generate/Hapus.</li><li>Ide AI memakai <strong>keyword SILO + semantic keyword &amp; entitas</strong>, menolak duplikat/keyword utama yang sama.</li><li><strong>Support content dibuat sebagai Post</strong> (bukan Page) dengan URL mengikuti struktur LP: <code>/jasa/website/solo/judul-artikel/</code>.</li><li>Perbaikan duplikat halaman induk <code>jasa-2</code>, <code>website-3</code>; alat <strong>Bersihkan duplikat</strong> tersedia di Dashboard &amp; Daftar LP.</li></ul>"
+  "changelog": "<ul><li><strong>Pembersihan otomatis bertahap</strong> setelah update/aktivasi: halaman induk duplikat (<code>Jasa</code>/<code>Website</code>, termasuk <code>jasa-2</code>, <code>website-3</code>) dibersihkan 200 per batch tanpa perlu klik berulang.</li><li>Dashboard Topik per LP, ide AI SILO, support Post dengan URL struktur LP, dan perbaikan duplikat dari v0.4.4 tetap tersedia.</li></ul>"
 }

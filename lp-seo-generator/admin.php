@@ -181,7 +181,7 @@ function lpseo_dashboard() {
 }
 
 /** Remove duplicate structural parent pages accidentally saved as LPs. */
-function lpseo_cleanup_orphan_parents() {
+function lpseo_cleanup_orphan_parents($limit = 200) {
     $keep = [];
     $lps = get_posts([
         'post_type' => 'page', 'post_status' => 'any', 'numberposts' => -1,
@@ -230,17 +230,47 @@ function lpseo_cleanup_orphan_parents() {
         }
         wp_delete_post((int) $page->ID, true);
         $deleted++;
+        if ($deleted >= (int) $limit) {
+            break;
+        }
     }
     return $deleted;
 }
+
+/** Queue an automatic cleanup after activation/update. */
+function lpseo_queue_cleanup() {
+    set_transient('lpseo_cleanup_needed', 1, DAY_IN_SECONDS);
+}
+
+/** Auto-redirect to the batch cleanup when the plugin pages are opened. */
+add_action('admin_init', function () {
+    if (!get_transient('lpseo_cleanup_needed')) {
+        return;
+    }
+    if (isset($_GET['action']) && $_GET['action'] === 'lpseo_cleanup_parents') {
+        return;
+    }
+    $page = isset($_GET['page']) && is_string($_GET['page']) ? $_GET['page'] : '';
+    if (strpos($page, 'lpseo') !== 0 || !current_user_can('edit_pages')) {
+        return;
+    }
+    wp_safe_redirect(wp_nonce_url(admin_url('admin-post.php?action=lpseo_cleanup_parents'), 'lpseo_cleanup_parents'));
+    exit;
+});
 
 add_action('admin_post_lpseo_cleanup_parents', function () {
     if (!current_user_can('edit_pages')) {
         wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
     }
     check_admin_referer('lpseo_cleanup_parents');
-    $deleted = lpseo_cleanup_orphan_parents();
-    set_transient('lpseo_cleanup_notice_' . get_current_user_id(), $deleted . ' halaman induk duplikat dihapus.', 120);
+    $deleted = lpseo_cleanup_orphan_parents(200);
+    if ($deleted >= 200) {
+        // More duplicates remain — continue in another batch.
+        wp_safe_redirect(wp_nonce_url(admin_url('admin-post.php?action=lpseo_cleanup_parents'), 'lpseo_cleanup_parents'));
+        exit;
+    }
+    delete_transient('lpseo_cleanup_needed');
+    set_transient('lpseo_cleanup_notice_' . get_current_user_id(), $deleted . ' halaman induk duplikat dihapus. Bersih.', 120);
     wp_safe_redirect(admin_url('admin.php?page=lpseo-dashboard'));
     exit;
 });

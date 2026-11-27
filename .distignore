@@ -1,0 +1,16 @@
+.github/
+docs/
+.distignore
+.gitignore
+*.md
+!readme.txt
+tests/
+uji-lp.php
+release/
+dist/
+*.zip
+DESAIN-PLUGIN.md
+OPENCode-*.md
+OPENCode-SPEC.zip
+lpseo-schema-reference.sql
+lp-seo-generator-*.zip

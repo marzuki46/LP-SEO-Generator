@@ -1,0 +1,30 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
+
+# Build artifacts
+/dist/
+*.zip
+
+# PHP
+/vendor/
+composer.lock
+.phpunit.result.cache
+
+# WP
+wp-config.php
+wp-content/uploads/
+
+# Release packaging
+release/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key

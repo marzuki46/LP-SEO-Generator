@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Lint PHP
+        shell: bash
+        run: find lp-seo-generator -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Contract tests
+        run: php uji-lp.php
+
+      - name: Validate version manifest
+        shell: bash
+        run: python3 -c "import json; d=json.load(open('version.json')); assert d['version'].count('.')==2; assert d['package'].startswith('https://')"

@@ -1,0 +1,678 @@
+<?php
+defined('ABSPATH') || exit;
+
+define('LPSEO_TEXT_DOMAIN', 'lp-seo-generator');
+
+/* --------------------------------------------------------------------------
+ * Field definitions
+ * ------------------------------------------------------------------------ */
+
+function lpseo_fields() {
+    return [
+        'keyword' => ['Keyword target', 'text'],
+        'market' => ['Kota atau pasar target', 'text'],
+        'brand' => ['Nama brand khusus LP', 'text'],
+        'offer' => ['Brief penawaran dan fakta yang dapat diverifikasi', 'textarea'],
+        'type' => ['Jenis penawaran', [
+            'service' => 'Jasa', 'digital' => 'Produk digital', 'physical' => 'Produk fisik', 'amazon' => 'Afiliasi Amazon',
+        ]],
+        'framework' => ['Framework', ['aida' => 'AIDA', 'pas' => 'PAS', 'fab' => 'FAB']],
+        'language' => ['Bahasa', ['id-ID' => 'Indonesia', 'en-US' => 'English (US)']],
+        'provider' => ['Provider AI', ['gemini' => 'Gemini', 'router' => '9Router']],
+        'brand_link' => ['Tujuan tautan brand dalam artikel', ['landing' => 'LP ini', 'root' => 'Root domain']],
+        'cta' => ['URL CTA', 'url'],
+        'seo_title' => ['SEO title (opsional; default judul halaman)', 'text'],
+        'seo_description' => ['Meta description SEO (opsional)', 'textarea'],
+    ];
+}
+
+function lpseo_allowed_url_schemes() {
+    return ['https', 'http', 'mailto', 'tel'];
+}
+
+/* --------------------------------------------------------------------------
+ * Menu
+ * ------------------------------------------------------------------------ */
+
+add_action('admin_menu', function () {
+    add_menu_page('LP SEO Generator', 'LP SEO Generator', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard', 'dashicons-layout');
+    add_submenu_page('lpseo-dashboard', 'Dashboard', 'Dashboard', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard');
+    add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', 'Daftar Landing Page', 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
+    $create = add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat Landing Page', 'edit_pages', 'lpseo-create', 'lpseo_create_page');
+    if ($create) {
+        add_action('load-' . $create, 'lpseo_create_page');
+    }
+    add_submenu_page('lpseo-dashboard', 'Pengaturan LP SEO', 'Pengaturan', 'manage_options', 'lpseo-settings', 'lpseo_settings_page');
+});
+
+add_action('admin_enqueue_scripts', function ($hook) {
+    if (!is_string($hook)) {
+        return;
+    }
+    $is_lpseo = strpos($hook, 'lpseo') !== false;
+    $is_page_editor = $hook === 'post.php' || $hook === 'post-new.php';
+    if (!$is_lpseo && !$is_page_editor) {
+        return;
+    }
+    wp_enqueue_style('lpseo-admin', plugins_url('admin.css', __FILE__), [], LPSEO_VERSION);
+    // "Generate" button on the brief form -> AI suggestions to fill empty fields.
+    wp_enqueue_script('lpseo-admin-js', plugins_url('admin.js', __FILE__), [], LPSEO_VERSION, true);
+    wp_localize_script('lpseo-admin-js', 'lpseoAdmin', [
+        'ajaxUrl' => admin_url('admin-ajax.php'),
+        'nonce' => wp_create_nonce('lpseo_suggest'),
+        'i18n' => [
+            'working' => 'Membuat saran…',
+            'error' => 'Gagal membuat saran. Periksa konfigurasi provider dan coba lagi.',
+            'done' => 'Saran terisi pada field kosong. Tinjau dan edit sebelum menyimpan.',
+            'nothing' => 'Tidak ada saran baru.',
+        ],
+    ]);
+});
+
+function lpseo_create_page() {
+    if (!current_user_can('edit_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    wp_safe_redirect(admin_url('post-new.php?post_type=page&lpseo=1'));
+    exit;
+}
+
+function lpseo_editor_menu() {
+    $screen = get_current_screen();
+    if (!$screen || $screen->base !== 'post' || $screen->post_type !== 'page') {
+        return '';
+    }
+    if ($screen->action === 'add') {
+        return (isset($_GET['lpseo']) && is_scalar($_GET['lpseo']) && $_GET['lpseo'] === '1') ? 'lpseo-create' : '';
+    }
+    $post_id = isset($_GET['post']) && is_scalar($_GET['post']) ? absint($_GET['post']) : 0;
+    return $post_id && get_post_meta($post_id, '_lpseo_brief', true) ? 'lpseo-pages' : '';
+}
+
+add_filter('parent_file', function ($parent) {
+    return lpseo_editor_menu() !== '' ? 'lpseo-dashboard' : $parent;
+});
+
+add_filter('submenu_file', function ($submenu) {
+    return lpseo_editor_menu() ?: $submenu;
+});
+
+function lpseo_managed_pages() {
+    return array_filter(get_posts([
+        'post_type' => 'page', 'post_status' => ['draft', 'pending', 'future', 'publish', 'private'],
+        'meta_key' => '_lpseo_brief', 'numberposts' => -1,
+    ]), static function ($page) {
+        return current_user_can('edit_post', $page->ID);
+    });
+}
+
+/* --------------------------------------------------------------------------
+ * Dashboard + list
+ * ------------------------------------------------------------------------ */
+
+function lpseo_dashboard() {
+    $pages = lpseo_managed_pages();
+    $published = count(array_filter($pages, static function ($page) {
+        return $page->post_status === 'publish';
+    }));
+    $eligible = count(array_filter($pages, static function ($page) {
+        return lpseo_can_generate_support($page->ID);
+    }));
+    $total = count($pages);
+    echo '<div class="wrap lpseo-admin"><h1>' . esc_html('Dashboard LP SEO Generator') . '</h1>';
+    echo '<p class="lpseo-admin-intro">' . esc_html('Kelola landing page jasa lokal, brief, AI draft, review versi, SEO, dan kesiapan CSP dari satu tempat.') . '</p>';
+    echo '<p class="lpseo-admin-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) .
+        '">' . esc_html('Buat Landing Page') . '</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-pages')) .
+        '">' . esc_html('Lihat daftar LP') . '</a></p>';
+    echo '<div class="lpseo-stat-grid">';
+    lpseo_stat_card(esc_html('Total LP'), $total);
+    lpseo_stat_card(esc_html('Sudah terbit'), $published);
+    lpseo_stat_card(esc_html('Disetujui & terkunci CSP'), $eligible);
+    echo '</div></div>';
+}
+
+function lpseo_stat_card($label, $value) {
+    echo '<div class="lpseo-stat-card"><span class="lpseo-stat-value">' . (int) $value . '</span><span class="lpseo-stat-label">' . $label . '</span></div>';
+}
+
+function lpseo_list_pages() {
+    echo '<div class="wrap lpseo-admin"><h1 class="wp-heading-inline">' . esc_html('Daftar Landing Page') . '</h1> ';
+    echo '<a class="page-title-action" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">' . esc_html('Buat Landing Page') . '</a><hr class="wp-header-end">';
+    $pages = lpseo_managed_pages();
+    if (!$pages) {
+        echo '<p>' . esc_html('Belum ada LP. Buat halaman lalu simpan keyword target di panel Landing Page SEO.') . '</p></div>';
+        return;
+    }
+
+    // Filters: category, status, language, market.
+    $filters = lpseo_active_filters();
+    $category_filter = $filters['category'];
+    $status_filter = $filters['status'];
+    $language_filter = $filters['language'];
+    $market_filter = $filters['market'];
+    echo '<form class="lpseo-filters" method="get" action="">';
+    echo '<input type="hidden" name="page" value="lpseo-pages">';
+    echo '<label>' . esc_html('Kategori') . ' <select name="category"><option value="">' . esc_html('Semua') . '</option>';
+    foreach (lpseo_categories() as $key => $cat) {
+        echo '<option value="' . esc_attr($key) . '"' . selected($key, $category_filter, false) . '>' . esc_html($cat['label']) . '</option>';
+    }
+    echo '</select></label>';
+    echo '<label>' . esc_html('Status') . ' <select name="status"><option value="">' . esc_html('Semua') . '</option>';
+    foreach (['draft' => 'Draft', 'pending' => 'Pending', 'future' => 'Terjadwal', 'publish' => 'Terbit', 'private' => 'Privat'] as $key => $label) {
+        echo '<option value="' . esc_attr($key) . '"' . selected($key, $status_filter, false) . '>' . esc_html($label) . '</option>';
+    }
+    echo '</select></label>';
+    echo '<label>' . esc_html('Bahasa') . ' <select name="language"><option value="">' . esc_html('Semua') . '</option>';
+    foreach (['id-ID' => 'Indonesia', 'en-US' => 'English (US)'] as $key => $label) {
+        echo '<option value="' . esc_attr($key) . '"' . selected($key, $language_filter, false) . '>' . esc_html($label) . '</option>';
+    }
+    echo '</select></label>';
+    echo '<label>' . esc_html('Kota/pasar') . ' <input type="search" name="market" value="' . esc_attr($market_filter) . '"></label>';
+    echo '<button type="submit" class="button">' . esc_html('Filter') . '</button>';
+    echo '</form>';
+
+    $rows = [];
+    foreach ($pages as $page) {
+        $brief = get_post_meta($page->ID, '_lpseo_brief', true);
+        $brief = is_array($brief) ? $brief : [];
+        if ($category_filter !== '' && ($brief['type'] ?? '') !== $category_filter) {
+            continue;
+        }
+        if ($status_filter !== '' && $page->post_status !== $status_filter) {
+            continue;
+        }
+        if ($language_filter !== '' && ($brief['language'] ?? '') !== $language_filter) {
+            continue;
+        }
+        if ($market_filter !== '' && stripos((string) ($brief['market'] ?? ''), $market_filter) === false) {
+            continue;
+        }
+        $rows[] = [$page, $brief];
+    }
+
+    if (!$rows) {
+        echo '<p>' . esc_html('Tidak ada LP yang cocok dengan filter.') . '</p></div>';
+        return;
+    }
+
+    echo '<table class="widefat striped lpseo-table"><thead><tr>' .
+        '<th scope="col">' . esc_html('Landing page') . '</th><th scope="col">' . esc_html('Kategori') . '</th>' .
+        '<th scope="col">' . esc_html('Kota') . '</th><th scope="col">' . esc_html('Bahasa') . '</th>' .
+        '<th scope="col">' . esc_html('Status WordPress') . '</th><th scope="col">' . esc_html('Review') . '</th>' .
+        '<th scope="col">' . esc_html('Content support') . '</th></tr></thead><tbody>';
+    foreach ($rows as $row) {
+        [$page, $brief] = $row;
+        $approval = get_post_meta($page->ID, '_lpseo_approval', true);
+        $ready = lpseo_readiness($page->ID);
+        $approved = $ready !== '' && is_array($approval) && ($approval['revision'] ?? '') === $ready;
+        $status_obj = get_post_status_object($page->post_status);
+        echo '<tr><td><a href="' . esc_url(get_edit_post_link($page->ID, 'raw')) . '">' . esc_html($page->post_title) . '</a>';
+        $permalink = get_permalink($page->ID);
+        if (is_string($permalink) && $permalink !== '') {
+            echo ' <a href="' . esc_url($permalink) . '" target="_blank" rel="noopener">' . esc_html('Lihat') . '</a>';
+        }
+        echo '</td><td>' . esc_html(lpseo_category($brief['type'] ?? '')['label']) . '</td>' .
+            '<td>' . esc_html((string) ($brief['market'] ?? '')) . '</td>' .
+            '<td>' . esc_html($brief['language'] ?? '') . '</td>' .
+            '<td>' . esc_html($status_obj ? $status_obj->label : $page->post_status) . '</td>' .
+            '<td>' . ($approved ? '<span class="lpseo-badge lpseo-badge-ok">' . esc_html('Disetujui') . '</span>' : '<span class="lpseo-badge lpseo-badge-wait">' . esc_html('Menunggu review') . '</span>') . '</td><td>' .
+            (lpseo_can_generate_support($page->ID) ? '<span class="lpseo-badge lpseo-badge-ok">' . esc_html('Memenuhi syarat') . '</span>' : '<span class="lpseo-badge lpseo-badge-locked">' . esc_html('Terkunci') . '</span>') . '</td></tr>';
+    }
+    echo '</tbody></table></div>';
+}
+
+function lpseo_active_filters() {
+    $get = static function ($key) {
+        return isset($_GET[$key]) && is_scalar($_GET[$key]) ? sanitize_text_field(wp_unslash((string) $_GET[$key])) : '';
+    };
+    return [
+        'category' => $get('category'), 'status' => $get('status'),
+        'language' => $get('language'), 'market' => $get('market'),
+    ];
+}
+
+/* --------------------------------------------------------------------------
+ * Settings
+ * ------------------------------------------------------------------------ */
+
+add_action('admin_init', function () {
+    register_setting('lpseo', 'lpseo_settings', ['sanitize_callback' => function ($input) {
+        $input = is_array($input) ? $input : [];
+        $old = lpseo_settings();
+        $settings = [];
+        foreach (['gemini_model', 'router_model'] as $field) {
+            $settings[$field] = isset($input[$field]) && is_string($input[$field]) ? sanitize_text_field($input[$field]) : '';
+        }
+        foreach (['gemini', 'router'] as $provider) {
+            $field = $provider . '_key';
+            $new_key = isset($input[$field]) && is_string($input[$field]) ? sanitize_text_field($input[$field]) : '';
+            // Keep existing secret when field left blank; explicit checkbox clears it.
+            $settings[$field] = !empty($input[$provider . '_clear']) ? '' : ($new_key ?: (isset($old[$field]) && is_string($old[$field]) ? $old[$field] : ''));
+        }
+        $router_url = isset($input['router_url']) && is_string($input['router_url']) ? esc_url_raw($input['router_url'], ['https']) : '';
+        $settings['router_url'] = $router_url;
+        $settings['brief'] = isset($input['brief']) && is_string($input['brief']) ? sanitize_textarea_field($input['brief']) : '';
+        $settings['brands'] = [];
+        $brands_input = isset($input['brands']) && is_string($input['brands']) ? sanitize_textarea_field($input['brands']) : '';
+        $lines = preg_split('/\R/u', $brands_input);
+        foreach ((is_array($lines) ? $lines : []) as $brand) {
+            $brand = trim($brand);
+            if ($brand !== '') {
+                $settings['brands'][md5($brand)] = $brand;
+            }
+        }
+        return $settings;
+    }]);
+});
+
+function lpseo_settings_page() {
+    if (!current_user_can('manage_options')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    $settings = lpseo_settings();
+    echo '<div class="wrap lpseo-admin"><h1>' . esc_html('LP SEO Generator') . '</h1>';
+    echo '<p class="lpseo-admin-intro">' . esc_html('Brief global brand, profil brand tersimpan, dan konfigurasi provider AI. API key tidak pernah ditampilkan.') . '</p>';
+    settings_errors();
+    echo '<form method="post" action="options.php">';
+    settings_fields('lpseo');
+    echo '<table class="form-table lpseo-settings-table" role="presentation">';
+    $fields = [
+        'brief' => ['Brief brand global', 'textarea'], 'brands' => ['Brand tersimpan (satu nama per baris)', 'textarea'],
+        'gemini_model' => ['Model Gemini', 'text'], 'gemini_key' => ['API key Gemini', 'password'],
+        'router_url' => ['Base URL HTTPS 9Router (termasuk /v1 jika diperlukan)', 'url'],
+        'router_model' => ['Model 9Router', 'text'], 'router_key' => ['API key 9Router', 'password'],
+    ];
+    foreach ($fields as $key => $definition) {
+        $value = $settings[$key] ?? '';
+        if ($key === 'brands') {
+            $value = implode("\n", isset($settings['brands']) && is_array($settings['brands']) ? $settings['brands'] : []);
+        }
+        lpseo_input('lpseo_settings', $key, $definition, $definition[1] === 'password' ? '' : (is_string($value) ? $value : ''));
+        if ($definition[1] === 'password') {
+            $provider = substr($key, 0, -4);
+            $has = isset($settings[$key]) && is_string($settings[$key]) && $settings[$key] !== '';
+            $env_const = 'LPSEO_' . strtoupper($provider) . '_KEY';
+            $env_set = (defined($env_const) && constant($env_const) !== '') || (is_string(getenv($env_const)) && getenv($env_const) !== '');
+            echo '<tr><th scope="row"></th><td><span class="lpseo-hint">' .
+                ($has ? esc_html('API key tersimpan. Kosongkan input untuk mempertahankannya.') : esc_html('API key belum tersimpan.')) .
+                ($env_set ? ' ' . esc_html('Kunci juga tersedia dari environment/constant ' . $env_const . '.') : '') .
+                ' <label><input type="checkbox" name="lpseo_settings[' . esc_attr($provider) . '_clear]" value="1"> ' . esc_html('Hapus API key') . '</label></span></td></tr>';
+        }
+    }
+    echo '</table>';
+    submit_button();
+    echo '</form></div>';
+}
+
+function lpseo_input($group, $key, $definition, $value) {
+    [$label, $type] = $definition;
+    $id = esc_attr($group . '_' . $key);
+    $name = esc_attr($group . '[' . $key . ']');
+    $value = is_string($value) ? $value : '';
+    echo '<tr><th scope="row"><label for="' . $id . '">' . esc_html($label) . '</label></th><td>';
+    if (is_array($type)) {
+        echo '<select id="' . $id . '" name="' . $name . '">';
+        foreach ($type as $option => $caption) {
+            echo '<option value="' . esc_attr($option) . '"' . selected((string) $option, $value, false) . '>' . esc_html($caption) . '</option>';
+        }
+        echo '</select>';
+    } elseif ($type === 'textarea') {
+        echo '<textarea class="large-text" rows="5" id="' . $id . '" name="' . $name . '">' . esc_textarea($value) . '</textarea>';
+    } elseif ($type === 'password') {
+        echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="password" value="" autocomplete="new-password" spellcheck="false">';
+    } elseif ($type === 'url') {
+        echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="url" value="' . esc_attr($value) . '" autocomplete="off" spellcheck="false">';
+    } else {
+        echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="' . esc_attr($type) .
+            '" value="' . esc_attr($value) . '" autocomplete="off">';
+    }
+    echo '</td></tr>';
+}
+
+/* --------------------------------------------------------------------------
+ * Brief meta box + editor
+ * ------------------------------------------------------------------------ */
+
+add_action('add_meta_boxes_page', function () {
+    add_meta_box('lpseo-brief', 'Landing Page SEO', 'lpseo_brief_box', 'page', 'normal', 'high');
+});
+
+function lpseo_brief_box($post) {
+    $brief = get_post_meta($post->ID, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    $settings = lpseo_settings();
+    wp_nonce_field('lpseo_save', 'lpseo_nonce');
+    echo '<div class="lpseo-admin lpseo-metabox">';
+    echo '<p class="lpseo-hint">' . esc_html('Gunakan field Parent dan Slug WordPress untuk menentukan cabang URL (mis. /jasa/website/solo/). Simpan halaman sebelum membuat draft atau menyetujui versi. Persetujuan terkunci ke versi; mengubah isi, judul, URL, brand, CTA, atau gambar membatalkan kelayakan otomatis.') . '</p>';
+    // "Generate" button: AI suggestions to fill empty form fields (does not save, does not overwrite).
+    echo '<p class="lpseo-suggest"><button type="button" class="button button-secondary" id="lpseo-suggest">' . esc_html('Generate saran untuk form') . '</button> ' .
+        '<span class="lpseo-hint">' . esc_html('Membuat saran dengan AI untuk field kosong; tidak menyimpan dan tidak menimpa input Anda. Perlu konfigurasi provider di Pengaturan.') . '</span> ' .
+        '<span class="lpseo-suggest-status" role="status" aria-live="polite"></span></p>';
+    echo '<table class="form-table" role="presentation">';
+    $fields = lpseo_fields();
+    $brands = ['' => 'Gunakan nama brand khusus LP'] + (isset($settings['brands']) && is_array($settings['brands']) ? $settings['brands'] : []);
+    $selected_brand = isset($brief['brand_profile']) && is_string($brief['brand_profile']) ? $brief['brand_profile'] : '';
+    if ($selected_brand !== '' && !isset($brands[$selected_brand])) {
+        $brands[$selected_brand] = 'Profil sudah dihapus. Pilih brand pengganti.';
+    }
+    $fields['brand_profile'] = ['Profil brand', $brands];
+    foreach ($fields as $key => $definition) {
+        $value = $brief[$key] ?? (is_array($definition[1]) ? array_key_first($definition[1]) : '');
+        lpseo_input('lpseo_brief', $key, $definition, is_string($value) ? $value : '');
+    }
+    echo '</table>';
+    echo '<h3>' . esc_html('Data per kategori penawaran') . '</h3>';
+    $active_type = $brief['type'] ?? 'service';
+    foreach (lpseo_categories() as $type => $category) {
+        $open = $type === $active_type ? ' open' : '';
+        echo '<details class="lpseo-category"' . $open . '><summary><strong>' . esc_html($category['label']) . '</strong></summary><table class="form-table" role="presentation">';
+        foreach ($category['facts'] as $key => $label) {
+            $fact = $brief['category_inputs'][$type][$key] ?? '';
+            lpseo_input('lpseo_brief', $type . '_' . $key, [$label, 'textarea'], is_string($fact) ? $fact : '');
+        }
+        echo '</table></details>';
+    }
+
+    $notice_key = 'lpseo_notice_' . get_current_user_id() . '_' . $post->ID;
+    $notice = get_transient($notice_key);
+    if (is_string($notice)) {
+        delete_transient($notice_key);
+        echo '<p role="status" class="lpseo-notice"><strong>' . esc_html($notice) . '</strong></p>';
+    }
+    if (empty($brief['keyword'])) {
+        echo '</div>';
+        return;
+    }
+
+    lpseo_review_panel($post, $brief);
+    echo '</div>';
+}
+
+function lpseo_review_panel($post, array $brief) {
+    $approval = get_post_meta($post->ID, '_lpseo_approval', true);
+    $revision = lpseo_readiness($post->ID);
+    $approved = $revision !== '' && is_array($approval) && ($approval['revision'] ?? '') === $revision;
+    $can_publish = current_user_can('publish_pages');
+
+    echo '<div class="lpseo-review">';
+    echo '<p class="lpseo-review-state ' . ($approved ? 'is-approved' : 'is-pending') . '"><strong>' .
+        ($approved ? esc_html('Versi ini disetujui.') : esc_html('Versi ini belum disetujui.')) . '</strong> ' .
+        (lpseo_can_generate_support($post->ID) ? esc_html('Syarat LP untuk CSP terpenuhi.') : esc_html('CSP membutuhkan LP terbit dengan versi yang disetujui.')) . '</p>';
+    echo '<p class="lpseo-hint">' . esc_html('Preview dan edit isi halaman sebelum menyetujui. Generate AI mengganti isi draft yang tersimpan; approval tidak akan otomatis bertahan.') . '</p>';
+
+    if (in_array($post->post_status, ['draft', 'pending'], true) && ($brief['offer'] ?? '') !== '') {
+        lpseo_action_link($post, 'generate', 'Generate draft AI', lpseo_editor_revision($post));
+    }
+    if ($revision !== '' && !$approved && $can_publish) {
+        lpseo_action_link($post, 'approve', 'Setujui versi LP ini', $revision);
+    }
+    if ($approved && $can_publish) {
+        lpseo_action_link($post, 'revoke', 'Cabut persetujuan', $revision);
+    }
+
+    // Approval audit detail.
+    if ($approved && is_array($approval)) {
+        $who = '';
+        $user_id = isset($approval['user_id']) ? (int) $approval['user_id'] : 0;
+        if ($user_id && function_exists('get_userdata')) {
+            $user = get_userdata($user_id);
+            $who = $user ? (isset($user->display_name) ? (string) $user->display_name : (string) $user->user_login) : '';
+        }
+        echo '<p class="lpseo-hint">' . esc_html('Disetujui');
+        if ($who !== '') {
+            echo ' ' . esc_html('oleh') . ' <strong>' . esc_html($who) . '</strong>';
+        }
+        if (!empty($approval['approved_at']) && is_string($approval['approved_at'])) {
+            echo ' ' . esc_html('pada') . ' ' . esc_html($approval['approved_at']);
+        }
+        if (!empty($approval['note']) && is_string($approval['note'])) {
+            echo ' — ' . esc_html($approval['note']);
+        }
+        echo '</p>';
+    }
+
+    lpseo_audit_list($post->ID);
+    echo '</div>';
+}
+
+function lpseo_audit_list($post_id) {
+    $log = get_post_meta($post_id, '_lpseo_approval_log', true);
+    if (!is_array($log) || !$log) {
+        return;
+    }
+    echo '<details class="lpseo-audit"><summary>' . esc_html('Riwayat review (audit)') . '</summary><ol>';
+    foreach (array_slice($log, -10) as $event) {
+        if (!is_array($event)) {
+            continue;
+        }
+        $who = '';
+        $user_id = isset($event['user_id']) ? (int) $event['user_id'] : 0;
+        if ($user_id && function_exists('get_userdata')) {
+            $user = get_userdata($user_id);
+            $who = $user ? (isset($user->display_name) ? (string) $user->display_name : (string) $user->user_login) : '';
+        }
+        $label = ($event['event'] ?? '') === 'approved' ? 'Disetujui' : (($event['event'] ?? '') === 'revoked' ? 'Dicabut' : 'Perubahan');
+        echo '<li><strong>' . esc_html($label) . '</strong>';
+        if ($who !== '') {
+            echo ' ' . esc_html($who);
+        }
+        if (!empty($event['time']) && is_string($event['time'])) {
+            echo ' <span class="lpseo-hint">' . esc_html($event['time']) . '</span>';
+        }
+        if (!empty($event['note']) && is_string($event['note'])) {
+            echo ' — ' . esc_html($event['note']);
+        }
+        echo '</li>';
+    }
+    echo '</ol></details>';
+}
+
+function lpseo_record_audit($post_id, $event, $revision, $note = '') {
+    $log = get_post_meta($post_id, '_lpseo_approval_log', true);
+    if (!is_array($log)) {
+        $log = [];
+    }
+    $log[] = [
+        'event' => $event,
+        'revision' => is_string($revision) ? $revision : '',
+        'user_id' => get_current_user_id(),
+        'time' => gmdate('c'),
+        'note' => is_string($note) ? $note : '',
+    ];
+    update_post_meta($post_id, '_lpseo_approval_log', $log);
+}
+
+/* --------------------------------------------------------------------------
+ * Save brief
+ * ------------------------------------------------------------------------ */
+
+add_action('save_post_page', function ($post_id) {
+    if (!isset($_POST['lpseo_nonce'], $_POST['lpseo_brief']) ||
+        !is_string($_POST['lpseo_nonce']) || !is_array($_POST['lpseo_brief']) ||
+        !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['lpseo_nonce'])), 'lpseo_save') ||
+        (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) || !current_user_can('edit_post', $post_id)) {
+        return;
+    }
+    $input = wp_unslash($_POST['lpseo_brief']);
+    if (!isset($input['keyword']) || !is_string($input['keyword']) || trim($input['keyword']) === '') {
+        delete_post_meta($post_id, '_lpseo_brief');
+        delete_post_meta($post_id, '_lpseo_approval');
+        return;
+    }
+    $brief = [];
+    foreach (lpseo_fields() as $key => $definition) {
+        $value = isset($input[$key]) && is_string($input[$key]) ? $input[$key] : '';
+        $type = $definition[1];
+        if (is_array($type)) {
+            $brief[$key] = isset($type[$value]) ? $value : array_key_first($type);
+        } elseif ($type === 'url') {
+            $brief[$key] = esc_url_raw($value, lpseo_allowed_url_schemes());
+        } elseif ($type === 'textarea') {
+            $brief[$key] = sanitize_textarea_field($value);
+        } else {
+            $brief[$key] = sanitize_text_field($value);
+        }
+    }
+    $brief['keyword'] = sanitize_text_field(trim($brief['keyword']));
+    $brief['brand_profile'] = sanitize_key(is_string($input['brand_profile'] ?? null) ? $input['brand_profile'] : '');
+    $category_inputs = [];
+    foreach (lpseo_categories() as $type => $category) {
+        foreach ($category['facts'] as $key => $label) {
+            $value = $input[$type . '_' . $key] ?? '';
+            if (is_string($value) && trim($value) !== '') {
+                $category_inputs[$type][$key] = sanitize_textarea_field($value);
+            }
+        }
+    }
+    // Keyword that sanitizes to empty cannot form an LP.
+    if ($brief['keyword'] === '') {
+        delete_post_meta($post_id, '_lpseo_brief');
+        delete_post_meta($post_id, '_lpseo_approval');
+        return;
+    }
+    $brief['category_inputs'] = $category_inputs;
+    $brief['category_facts'] = $category_inputs[$brief['type']] ?? [];
+    update_post_meta($post_id, '_lpseo_brief', wp_slash($brief));
+});
+
+/* --------------------------------------------------------------------------
+ * Admin-post actions: generate, approve, revoke
+ * ------------------------------------------------------------------------ */
+
+add_action('admin_post_lpseo_generate', function () {
+    $post = lpseo_action_page('generate');
+    $revision = lpseo_editor_revision($post);
+    if (!hash_equals($revision, lpseo_action_revision()) || !in_array($post->post_status, ['draft', 'pending'], true)) {
+        lpseo_return_to_editor($post, 'Versi draft berubah. Buka ulang editor untuk generate.');
+    }
+    $brief = get_post_meta($post->ID, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    $settings = lpseo_settings();
+    if (empty($brief['keyword']) || empty($brief['offer']) || lpseo_brand($brief, $settings) === '') {
+        lpseo_return_to_editor($post, 'Simpan keyword, brand, dan brief penawaran terlebih dahulu.');
+    }
+    $content = lpseo_generate_page($brief, $settings);
+    if (is_wp_error($content)) {
+        lpseo_return_to_editor($post, $content->get_error_message());
+    }
+    $fresh = get_post($post->ID);
+    if (!$fresh || !hash_equals($revision, lpseo_editor_revision($fresh))) {
+        lpseo_return_to_editor($post, 'Draft berubah saat AI bekerja. Perubahan draft dipertahankan.');
+    }
+    $result = wp_update_post(wp_slash(['ID' => $post->ID, 'post_content' => $content]), true);
+    if (is_wp_error($result)) {
+        lpseo_return_to_editor($post, 'Gagal menyimpan draft AI.');
+    }
+    delete_post_meta($post->ID, '_lpseo_approval');
+    lpseo_return_to_editor($post, 'Draft AI tersimpan. Buka Preview dan periksa kontennya.');
+});
+
+add_action('admin_post_lpseo_approve', function () {
+    $post = lpseo_action_page('approve');
+    if (!current_user_can('publish_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    $revision = lpseo_readiness($post->ID);
+    if ($revision === '' || !hash_equals($revision, lpseo_action_revision())) {
+        lpseo_return_to_editor($post, 'LP belum lengkap atau versi berubah. Simpan dan review ulang.');
+    }
+    $note = lpseo_action_note();
+    update_post_meta($post->ID, '_lpseo_approval', [
+        'revision' => $revision,
+        'user_id' => get_current_user_id(),
+        'approved_at' => gmdate('c'),
+        'note' => $note,
+    ]);
+    lpseo_record_audit($post->ID, 'approved', $revision, $note);
+    lpseo_return_to_editor($post, 'Versi LP ini telah disetujui.');
+});
+
+add_action('admin_post_lpseo_revoke', function () {
+    $post = lpseo_action_page('revoke');
+    if (!current_user_can('publish_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    $revision = lpseo_readiness($post->ID);
+    if ($revision === '' || !hash_equals($revision, lpseo_action_revision())) {
+        lpseo_return_to_editor($post, 'Versi berubah. Buka ulang editor untuk mencabut persetujuan.');
+    }
+    $note = lpseo_action_note();
+    delete_post_meta($post->ID, '_lpseo_approval');
+    lpseo_record_audit($post->ID, 'revoked', $revision, $note);
+    lpseo_return_to_editor($post, 'Persetujuan versi LP dicabut.');
+});
+
+/* --------------------------------------------------------------------------
+ * AJAX: "Generate" button -> AI suggestions for the brief form
+ * ------------------------------------------------------------------------ */
+
+add_action('wp_ajax_lpseo_suggest', function () {
+    if (!current_user_can('edit_pages')) {
+        wp_send_json_error(['message' => 'Akses ditolak.'], 403);
+    }
+    check_ajax_referer('lpseo_suggest', '_ajax_nonce');
+    $post_id = isset($_POST['post_id']) && is_scalar($_POST['post_id']) ? absint($_POST['post_id']) : 0;
+    if ($post_id && !current_user_can('edit_post', $post_id)) {
+        wp_send_json_error(['message' => 'Akses ditolak.'], 403);
+    }
+    $raw = isset($_POST['lpseo_brief']) && is_array($_POST['lpseo_brief']) ? wp_unslash($_POST['lpseo_brief']) : [];
+    $brief = [];
+    foreach (['keyword', 'market', 'brand', 'offer', 'type', 'framework', 'language', 'provider', 'cta', 'seo_title', 'seo_description'] as $key) {
+        $value = $raw[$key] ?? '';
+        $brief[$key] = is_string($value) ? $value : '';
+    }
+    $post_title = '';
+    if ($post_id) {
+        $post = get_post($post_id);
+        if ($post && isset($post->post_title)) {
+            $post_title = (string) $post->post_title;
+        }
+    }
+    $suggestion = lpseo_suggest_brief($brief, lpseo_settings(), $post_title);
+    if (is_wp_error($suggestion)) {
+        wp_send_json_error(['message' => $suggestion->get_error_message()], 400);
+    }
+    wp_send_json_success($suggestion);
+});
+
+function lpseo_action_note() {
+    if (!isset($_GET['note']) || !is_string($_GET['note'])) {
+        return '';
+    }
+    return sanitize_textarea_field(wp_unslash($_GET['note']));
+}
+
+function lpseo_action_revision() {
+    return isset($_GET['revision']) && is_string($_GET['revision']) ? sanitize_key($_GET['revision']) : '';
+}
+
+function lpseo_action_page($action) {
+    $id = isset($_GET['page_id']) && is_scalar($_GET['page_id']) ? absint($_GET['page_id']) : 0;
+    check_admin_referer('lpseo_' . $action . '_' . $id . '_' . lpseo_action_revision());
+    $post = get_post($id);
+    if (!$id || !$post || $post->post_type !== 'page' || !current_user_can('edit_post', $id)) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    return $post;
+}
+
+function lpseo_editor_revision($post) {
+    return hash('sha256', serialize([
+        $post->post_status, $post->post_modified_gmt, $post->post_content, $post->post_title,
+        get_post_meta($post->ID, '_lpseo_brief', true),
+    ]));
+}
+
+function lpseo_action_link($post, $action, $label, $revision) {
+    $url = add_query_arg([
+        'action' => 'lpseo_' . $action, 'page_id' => $post->ID, 'revision' => $revision,
+    ], admin_url('admin-post.php'));
+    $url = wp_nonce_url($url, 'lpseo_' . $action . '_' . $post->ID . '_' . $revision);
+    echo '<a class="button lpseo-action" href="' . esc_url($url) . '">' . esc_html($label) . '</a> ';
+}
+
+function lpseo_return_to_editor($post, $message) {
+    set_transient('lpseo_notice_' . get_current_user_id() . '_' . $post->ID, $message, 120);
+    wp_safe_redirect(get_edit_post_link($post->ID, 'raw'));
+    exit;
+}

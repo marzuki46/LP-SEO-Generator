@@ -1,0 +1,67 @@
+/* LP SEO Generator admin JS: "Generate" button -> AI suggestions for empty form fields. */
+(function () {
+    'use strict';
+
+    function ready(fn) {
+        if (document.readyState !== 'loading') { fn(); }
+        else { document.addEventListener('DOMContentLoaded', fn); }
+    }
+
+    ready(function () {
+        var btn = document.getElementById('lpseo-suggest');
+        if (!btn) { return; }
+        var statusEl = document.querySelector('.lpseo-suggest-status');
+        var cfg = window.lpseoAdmin || {};
+        var i18n = cfg.i18n || {};
+
+        function setStatus(msg) { if (statusEl) { statusEl.textContent = msg || ''; } }
+        function field(name) { return document.querySelector('[name="lpseo_brief[' + name + ']"]'); }
+
+        // Fill only empty fields; never overwrite user input.
+        function setField(name, value) {
+            if (value === undefined || value === null || value === '') { return false; }
+            var el = field(name);
+            if (!el) { return false; }
+            if (el.tagName === 'SELECT') {
+                if (el.value && el.value !== '') { return false; }
+                var ok = Array.prototype.some.call(el.options, function (o) { return o.value === value; });
+                if (!ok) { return false; }
+            } else if (el.value && el.value.trim() !== '') {
+                return false;
+            }
+            el.value = value;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
+        }
+
+        btn.addEventListener('click', function () {
+            btn.disabled = true;
+            setStatus(i18n.working || '');
+            var data = new FormData();
+            data.append('action', 'lpseo_suggest');
+            data.append('_ajax_nonce', cfg.nonce || '');
+            var postId = document.getElementById('post_ID');
+            data.append('post_id', postId ? postId.value : '');
+            var typeEl = field('type');
+            var currentType = typeEl ? typeEl.value : 'service';
+            ['keyword', 'market', 'brand', 'offer', 'type', 'framework', 'language', 'provider', 'cta', 'seo_title', 'seo_description']
+                .forEach(function (k) { var el = field(k); if (el) { data.append('lpseo_brief[' + k + ']', el.value); } });
+
+            fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: data })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (!res || !res.success) { setStatus(i18n.error || ''); return; }
+                    var s = res.data || {};
+                    var changed = false;
+                    ['keyword', 'market', 'brand', 'offer', 'seo_title', 'seo_description', 'framework']
+                        .forEach(function (k) { if (setField(k, s[k])) { changed = true; } });
+                    var cf = s.category_fields || {};
+                    Object.keys(cf).forEach(function (k) { if (setField(currentType + '_' + k, cf[k])) { changed = true; } });
+                    setStatus(changed ? (i18n.done || '') : (i18n.nothing || ''));
+                })
+                .catch(function () { setStatus(i18n.error || ''); })
+                .then(function () { btn.disabled = false; });
+        });
+    });
+})();

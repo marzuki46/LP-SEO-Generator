@@ -1,0 +1,47 @@
+/* LP SEO Generator admin styles. */
+.lpseo-admin { max-width: 1100px; }
+.lpseo-admin-intro { color: #50575e; max-width: 70ch; }
+.lpseo-admin-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.lpseo-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1rem; }
+.lpseo-stat-card { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1.25rem; display: flex; flex-direction: column; gap: .25rem; }
+.lpseo-stat-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+.lpseo-stat-label { color: #50575e; }
+
+.lpseo-filters { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: .85rem; margin: 1rem 0; }
+.lpseo-filters label { display: flex; flex-direction: column; gap: .25rem; font-weight: 600; }
+.lpseo-filters input[type="search"] { min-width: 160px; }
+
+.lpseo-table td { vertical-align: middle; }
+.lpseo-badge { display: inline-block; padding: .15rem .5rem; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.6; }
+.lpseo-badge-ok { background: #edf7ed; color: #0a5d0a; border: 1px solid #b6e2b6; }
+.lpseo-badge-wait { background: #fcf3e3; color: #8a6d1a; border: 1px solid #f0dfae; }
+.lpseo-badge-locked { background: #f0f0f1; color: #50575e; border: 1px solid #dcdcde; }
+
+.lpseo-metabox .form-table th { padding-left: 0; }
+.lpseo-category { border: 1px solid #dcdcde; border-radius: 8px; background: #fff; margin: .5rem 0; padding: .5rem .85rem; }
+.lpseo-category summary { cursor: pointer; padding: .35rem 0; }
+.lpseo-review { margin-top: 1rem; padding: 1rem; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; }
+.lpseo-review-state { padding: .65rem .85rem; border-radius: 6px; }
+.lpseo-review-state.is-approved { background: #edf7ed; color: #0a5d0a; }
+.lpseo-review-state.is-pending { background: #fcf3e3; color: #7a5c10; }
+.lpseo-action.button { margin: 0 .25rem .5rem 0; }
+.lpseo-notice { padding: .65rem .85rem; background: #edf7ed; border-left: 4px solid #0a5d0a; border-radius: 4px; }
+.lpseo-hint { color: #50575e; font-size: 12px; }
+.lpseo-audit { margin-top: .75rem; }
+.lpseo-audit ol { margin: .5rem 0 0 1.25rem; }
+.lpseo-audit li { margin: .25rem 0; }
+
+/* Focus visibility */
+.lpseo-admin a:focus-visible, .lpseo-admin button:focus-visible, .lpseo-admin input:focus-visible, .lpseo-admin select:focus-visible, .lpseo-admin summary:focus-visible, .lpseo-admin textarea:focus-visible {
+    outline: 3px solid #a84b05; outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) { .lpseo-admin * { transition: none !important; animation: none !important; } }
+
+@media (max-width: 782px) {
+    .lpseo-stat-grid { grid-template-columns: 1fr 1fr; }
+    .lpseo-filters { flex-direction: column; align-items: stretch; }
+    .lpseo-admin-actions { flex-direction: column; }
+    .lpseo-admin-actions .button { text-align: center; }
+}
+.lpseo-suggest { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.75rem 0; }.lpseo-suggest-status { color:#50575e; font-size:12px; }

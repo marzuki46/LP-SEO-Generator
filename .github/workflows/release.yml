@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.3.0)'
+        required: true
+        default: 'v0.3.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: ver
+        shell: bash
+        run: |
+          TAG="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+          VER="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Lint PHP
+        shell: bash
+        run: |
+          find lp-seo-generator -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Contract tests
+        run: php uji-lp.php
+
+      - name: Stamp version into plugin header + version.json
+        shell: bash
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          TAG="${{ steps.ver.outputs.tag }}"
+          sed -i -E "s/^ \* Version: .*/ * Version: ${VER}/" lp-seo-generator/lp-seo-generator.php
+          sed -i -E "s/define\('LPSEO_VERSION', '.*'\)/define('LPSEO_VERSION', '${VER}')/" lp-seo-generator/lp-seo-generator.php
+          python3 - "$VER" "$TAG" <<'PY'
+          import json, sys
+          ver, tag = sys.argv[1], sys.argv[2]
+          p = "version.json"
+          data = json.load(open(p, encoding="utf-8"))
+          data["version"] = ver
+          data["package"] = f"https://github.com/marzuki46/LP-SEO-Generator/releases/download/{tag}/lp-seo-generator-{ver}.zip"
+          data["homepage"] = "https://github.com/marzuki46/LP-SEO-Generator"
+          json.dump(data, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          PY
+
+      - name: Build plugin ZIP
+        shell: bash
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          rm -rf dist "lp-seo-generator-${VER}.zip"
+          mkdir -p dist/lp-seo-generator
+          # Only ship plugin runtime; exclude VCS/CI artifacts.
+          ( cd lp-seo-generator && tar --exclude='node_modules' --exclude='.git' -cf - . ) | ( cd dist/lp-seo-generator && tar -xf - )
+          ( cd dist && zip -r "../lp-seo-generator-${VER}.zip" lp-seo-generator )
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "LP SEO Generator ${{ steps.ver.outputs.version }}"
+          files: lp-seo-generator-${{ steps.ver.outputs.version }}.zip
+          generate_release_notes: true
+          make_latest: true
+          repository: marzuki46/LP-SEO-Generator

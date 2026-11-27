@@ -1,0 +1,9 @@
+{
+  "version": "0.3.0",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.3.0/lp-seo-generator-0.3.0.zip",
+  "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
+  "requires": "5.6",
+  "requires_php": "7.4",
+  "tested": "6.8",
+  "changelog": "<ul><li>Tombol <strong>Generate saran untuk form</strong>: AI mengisi field kosong di form brief tanpa menimpa input dan tanpa menyimpan.</li><li>LP-02 pemisahan provider / schema validator / renderer; JSON robust; 429/5xx/timeout typed; Amazon hardening.</li><li>LP-03 SEO title/description, canonical tunggal, a11y responsif; dark mode.</li><li>LP-04 <code>revoke_lp</code> + audit append-only.</li><li>Rilis otomatis + pembaruan satu klik dari GitHub Releases (<code>version.json</code>).</li></ul>"
+}

@@ -1,0 +1,199 @@
+<?php
+// Contract tests with WordPress API substitutes. Run: php uji-lp.php
+define('ABSPATH', __DIR__);
+class WP_Error {
+    public $code;
+    public function __construct($code, $message) { $this->code = $code; }
+}
+function add_filter(...$args) {}
+function register_activation_hook(...$args) {}
+function add_action(...$args) {}
+function wp_parse_url($url, $component) { return parse_url($url, $component); }
+function wp_http_validate_url($url) { return $url; }
+function wp_date($format) { return gmdate($format); }
+function wp_json_encode($value) { return json_encode($value, JSON_THROW_ON_ERROR); }
+function is_wp_error($value) { return $value instanceof WP_Error; }
+function wp_remote_retrieve_response_code($response) { return $response['status']; }
+function wp_remote_retrieve_body($response) { return $response['body']; }
+function esc_html($value) { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
+function esc_attr($value) { return esc_html($value); }
+function esc_url($value) { return esc_html($value); }
+function get_post($id) { return $GLOBALS['page']; }
+function get_post_status($id) { return get_post($id)->post_status; }
+function get_post_meta($id, $key, $single) { return $GLOBALS['meta'][$key] ?? ''; }
+function update_post_meta($id, $key, $value) { $GLOBALS['meta'][$key] = $value; return true; }
+function get_current_user_id() { return 1; }
+function get_option($key, $default) { return []; }
+function wp_strip_all_tags($value) { return strip_tags($value); }
+function wp_trim_words($text, $num_words = 55, $more = null) { return $text; }
+function sanitize_text_field($value) { return trim((string) $value); }
+function esc_url_raw($value, $protocols = null) { return (string) $value; }
+function wp_kses_post($value) { return (string) $value; }
+function sanitize_textarea_field($value) { return trim((string) $value); }
+function get_post_field($field, $id) { return ''; }
+function get_post_thumbnail_id($id) { return 0; }
+function sanitize_title($value) { return strtolower(str_replace(' ', '-', $value)); }
+function get_page_uri($parent) { return 'jasa/website'; }
+function wp_safe_remote_post($url, $request) {
+    $GLOBALS['requests']++;
+    $payload = json_decode($request['body'], true);
+    $gemini = isset($payload['contents']);
+    $prompt = $gemini ? $payload['contents'][0]['parts'][0]['text'] : $payload['messages'][0]['content'];
+    $context = json_decode(substr($prompt, strpos($prompt, '{')), true);
+    $GLOBALS['context'] = $context;
+    $GLOBALS['provider_url'] = $url;
+    $result = array_fill_keys(array_keys($context['section_instructions']), [
+        'heading' => 'Heading', 'paragraphs' => ['<script>unsafe</script>'],
+    ]);
+    if ($GLOBALS['bad_response']) {
+        unset($result['faq']);
+    }
+    $content = wp_json_encode($result);
+    $body = $gemini ? ['candidates' => [['content' => ['parts' => [['text' => $content]]]]]] :
+        ['choices' => [['message' => ['content' => $content]]]];
+    return ['status' => 200, 'body' => wp_json_encode($body)];
+}
+
+function expect($condition, $label) {
+    if (!$condition) { throw new RuntimeException($label); }
+}
+
+require __DIR__ . '/lp-seo-generator/lp-seo-generator.php';
+$settings = ['gemini_key' => 'test', 'router_key' => 'test', 'gemini_model' => 'fixture', 'router_model' => 'fixture',
+    'router_url' => 'https://router.example/v1', 'brief' => 'Global fixture'];
+$base = ['keyword' => 'Website Solo', 'market' => 'Solo', 'brand' => 'Fixture', 'offer' => 'Offer facts',
+    'cta' => 'https://example.com/contact', 'category_facts' => [
+        'coverage' => 'Solo', 'requirements' => 'Browser', 'shipping' => 'Pickup', 'care' => 'Dust weekly',
+        'catalog' => "Item A | https://www.amazon.com/dp/B000000001?tag=fixture | Verified A\nItem B | https://www.amazon.com/dp/B000000002 | Verified B",
+    ]];
+$expected = ['service' => 'process', 'digital' => 'delivery', 'physical' => 'specifications', 'amazon' => 'shortlist'];
+$requests = 0;
+$bad_response = false;
+foreach ($expected as $type => $module) {
+    foreach (['aida', 'pas', 'fab'] as $framework) {
+        foreach (['id-ID', 'en-US'] as $language) {
+            $provider = $language === 'id-ID' ? 'gemini' : 'router';
+            $brief = $base + compact('type', 'framework', 'language', 'provider');
+            $result = lpseo_generate_page($brief, $settings);
+            expect(is_string($result) && strpos($result, 'id="lpseo-' . $module . '"') !== false, "Module: $type/$framework/$language");
+            expect(strpos($result, '<script>') === false, 'AI HTML escaped');
+            expect((strpos($result, 'id="lpseo-problem"') !== false) === ($framework === 'pas'), 'PAS modules');
+            expect((strpos($result, 'id="lpseo-advantages"') !== false) === ($framework === 'fab'), 'FAB modules');
+            expect((strpos($result, 'id="lpseo-pricing"') !== false) === ($type !== 'amazon'), 'Pricing rules');
+            expect(strpos($result, lpseo_category($type)['cta'][$language === 'en-US' ? 1 : 0]) !== false, 'Localized CTA');
+            expect($context['market'] === 'Solo' && $context['global_brief'] === 'Global fixture', 'Generation context');
+            expect($provider === 'gemini' ? strpos($provider_url, ':generateContent') !== false : $provider_url === 'https://router.example/v1/chat/completions', 'Provider endpoint');
+            if ($type === 'amazon') {
+                expect(count($context['category_facts']['catalog']) === 2, 'Multiple verified products');
+                expect(!isset($context['category_facts']['catalog'][0]['url']), 'Affiliate URL stays outside prompt');
+            }
+        }
+    }
+    echo strtoupper($type), " OK (3 frameworks × 2 languages)\n";
+}
+expect(is_wp_error(lpseo_amazon_products('Bad | https://amazon.com.example.org/ | Fact')), 'Reject invalid Amazon host');
+expect(count(lpseo_amazon_products($base['category_facts']['catalog'])) === 2, 'Parse curated Amazon products');
+$brief['category_facts']['catalog'] = '';
+expect(is_wp_error(lpseo_generate_page($brief, $settings)) && $requests === 24, 'Missing catalog blocks API call');
+$brief['type'] = 'physical';
+unset($brief['category_facts']['care'], $brief['category_facts']['shipping']);
+$optional_plan = lpseo_section_plan($brief);
+expect(!isset($optional_plan['care']) && !isset($optional_plan['shipping']), 'Missing optional facts suppress sections');
+$bad_response = true;
+expect(is_wp_error(lpseo_generate_page($brief, $settings)), 'Incomplete AI response rejected');
+echo "Input and provider error cases OK\n";
+
+$page = (object) ['post_type' => 'page', 'post_status' => 'draft', 'post_parent' => 2, 'post_title' => 'Website Solo',
+    'post_name' => 'solo', 'post_content' => '<p>Offer</p>', 'post_excerpt' => ''];
+$meta = ['_lpseo_brief' => $brief];
+$meta['_lpseo_approval'] = ['revision' => lpseo_readiness(1)];
+expect(!lpseo_can_generate_support(1), 'Draft LP is locked');
+$page->post_status = 'publish';
+expect(lpseo_can_generate_support(1), 'Published approved LP is eligible');
+$page->post_content .= ' edit';
+expect(!lpseo_can_generate_support(1), 'Stale approval blocks CSP');
+echo "Approval rules OK\n";
+
+/* LP-02 separation: provider / schema validator / renderer + robust JSON. */
+expect(is_wp_error(lpseo_decode_json_object('not json at all')), 'Invalid JSON rejected');
+expect(is_wp_error(lpseo_decode_json_object('[1,2,3]')), 'JSON array rejected');
+expect(is_wp_error(lpseo_decode_json_object('{"schema_version":99}')), 'Unsupported schema_version rejected');
+$ok = lpseo_decode_json_object('```json {"hero":{"heading":"H","paragraphs":["p"]}} ```');
+expect(is_array($ok) && $ok['hero']['heading'] === 'H', 'Fenced JSON parsed');
+$sections = ['hero', 'faq'];
+expect(is_wp_error(lpseo_schema_validate(['hero' => ['heading' => 'H', 'paragraphs' => ['p']]], $sections)), 'Missing section rejected');
+expect(is_wp_error(lpseo_schema_validate(['hero' => ['heading' => '', 'paragraphs' => ['p']], 'faq' => ['heading' => 'F', 'paragraphs' => ['q']]], $sections)), 'Empty heading rejected');
+expect(is_wp_error(lpseo_schema_validate(['hero' => ['heading' => 'H', 'paragraphs' => []], 'faq' => ['heading' => 'F', 'paragraphs' => ['q']]], $sections)), 'Empty paragraphs rejected');
+expect(is_wp_error(lpseo_schema_validate(['hero' => ['heading' => 'H', 'paragraphs' => ['<b>x</b>', '']], 'faq' => ['heading' => 'F', 'paragraphs' => ['q']]], $sections)), 'Blank paragraph rejected');
+$valid = lpseo_schema_validate(['hero' => ['heading' => 'H', 'paragraphs' => ['<script>x</script>']], 'faq' => ['heading' => 'F', 'paragraphs' => ['q']]], $sections);
+expect(is_array($valid) && $valid['hero']['paragraphs'][0] === '<script>x</script>', 'Schema normalized');
+$rendered = lpseo_render_sections($valid, $sections);
+expect(strpos($rendered, '<script>') === false && strpos($rendered, '&lt;script&gt;') !== false, 'Renderer escapes AI HTML');
+/* Provider validation. */
+expect(is_wp_error(lpseo_ai_provider(['provider' => 'unknown'], $settings)), 'Unknown provider rejected');
+expect(is_wp_error(lpseo_ai_provider(['provider' => 'gemini'], ['gemini_model' => 'x'])), 'Missing key rejected');
+expect(is_wp_error(lpseo_ai_provider(['provider' => 'router'], ['router_model' => 'x', 'router_key' => 'k', 'router_url' => 'http://insecure.example/v1'])), 'Router requires HTTPS');
+expect(is_wp_error(lpseo_ai_provider(['provider' => 'router'], ['router_model' => 'x', 'router_key' => 'k', 'router_url' => 'https://router.example/v1?x=1'])), 'Router URL query rejected');
+expect(is_wp_error(lpseo_ai_provider(['provider' => 'router'], ['router_model' => 'x', 'router_key' => 'k', 'router_url' => 'https://user:pass@router.example/v1'])), 'Router URL credentials rejected');
+$cfg = lpseo_ai_provider(['provider' => 'router'], ['router_model' => 'm', 'router_key' => 'k', 'router_url' => 'https://router.example/v1']);
+expect(is_array($cfg) && $cfg['url'] === 'https://router.example/v1/chat/completions', 'Router endpoint');
+/* CTA localization + injection. */
+$cta = lpseo_cta_html(['cta' => 'https://example.com/c', 'type' => 'service', 'language' => 'en-US']);
+expect(strpos($cta, 'Request a quote') !== false, 'Localized CTA en');
+expect(strpos(lpseo_cta_html(['cta' => 'https://example.com/c', 'type' => 'service', 'language' => 'id-ID']), 'Minta penawaran') !== false, 'Localized CTA id');
+expect(lpseo_cta_html(['cta' => '']) === '', 'No CTA without URL');
+$injected = lpseo_inject_cta('<section id="a"><h2>x</h2></section><section id="b"><h2>y</h2></section>', '<p>B</p>');
+expect(strpos($injected, '<section id="a"><h2>x</h2><p>B</p></section>') !== false, 'CTA in first section');
+expect(strpos($injected, '<section id="b"><h2>y</h2><p>B</p></section>') !== false, 'CTA in last section');
+/* Amazon hardening. */
+expect(is_wp_error(lpseo_amazon_products('A | https://user:pass@www.amazon.com/dp/B000000001 | fact')), 'Reject URL credentials');
+expect(is_wp_error(lpseo_amazon_products('A | https://www.amazon.com:443/dp/B000000001 | fact')), 'Reject explicit port');
+expect(is_wp_error(lpseo_amazon_products(['not', 'a', 'string'])), 'Reject non-string catalog');
+echo "LP-02 provider/validator/renderer separation OK\n";
+
+/* LP-03 SEO: title/description from brief, fallback safe. */
+$GLOBALS['meta']['_lpseo_brief']['seo_title'] = 'Custom SEO title';
+$GLOBALS['meta']['_lpseo_brief']['seo_description'] = 'Custom description.';
+expect(lpseo_seo_title_text(1) === 'Custom SEO title', 'SEO title from brief');
+expect(lpseo_seo_description_text(1) === 'Custom description.', 'SEO description from brief');
+unset($GLOBALS['meta']['_lpseo_brief']['seo_title'], $GLOBALS['meta']['_lpseo_brief']['seo_description']);
+expect(lpseo_seo_title_text(1) === 'Website Solo', 'SEO title falls back to page title');
+expect(lpseo_seo_description_text(1) !== '', 'SEO description falls back to offer');
+echo "SEO metadata OK\n";
+
+/* LP-04 approval audit trail (append-only) + revoke support. */
+$GLOBALS['meta']['_lpseo_approval_log'] = [];
+lpseo_record_audit(1, 'approved', 'revA', 'looks good');
+lpseo_record_audit(1, 'revoked', 'revA', 'needs edit');
+$log = $GLOBALS['meta']['_lpseo_approval_log'];
+expect(is_array($log) && count($log) === 2, 'Audit appended');
+expect($log[0]['event'] === 'approved' && $log[1]['event'] === 'revoked', 'Audit events ordered');
+expect($log[0]['user_id'] === 1 && $log[0]['note'] === 'looks good' && $log[0]['revision'] === 'revA', 'Audit fields');
+echo "Approval audit OK\n";
+
+/* "Generate" button: sanitize AI suggestion, never trust provider output. */
+$sug = lpseo_sanitize_suggestion([
+    'keyword' => '<script>x</script> jasa website solo',
+    'offer' => '  Buat website usaha lokal  ',
+    'framework' => 'nonsense',
+    'type' => 'unknown',
+    'pricing' => 'Rp 999', 'category_fields' => ['pricing' => 'Rp 999', 'proof' => 'fake', 'coverage' => 'Solo', 'scope' => 'web'],
+], 'service', ['pricing', 'proof', 'coverage', 'scope'], 'id-ID');
+expect($sug['keyword'] === '<script>x</script> jasa website solo', 'Suggestion keyword sanitized');
+expect($sug['offer'] === 'Buat website usaha lokal', 'Suggestion offer trimmed');
+expect($sug['framework'] === '', 'Unknown framework dropped');
+expect($sug['type'] === 'service', 'Unknown type not applied');
+expect($sug['category_fields']['pricing'] === '', 'No invented pricing');
+expect($sug['category_fields']['proof'] === '', 'No invented proof');
+expect($sug['category_fields']['coverage'] === 'Solo', 'Category suggestion kept');
+expect($sug['language'] === 'id-ID', 'Suggestion language');
+echo "Form generate suggestion sanitize OK\n";
+
+/* GitHub updater manifest sanitization. */
+$m = lpseo_sanitize_update_manifest(['version' => '0.4.0', 'package' => 'https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.0/lp-seo-generator-0.4.0.zip', 'homepage' => 'https://github.com/marzuki46/LP-SEO-Generator']);
+expect(is_array($m) && $m['version'] === '0.4.0' && strpos($m['package'], 'https://') === 0, 'Update manifest valid');
+expect(lpseo_sanitize_update_manifest(['version' => '0.4', 'package' => 'https://x/y.zip']) === [], 'Reject non-semver version');
+expect(lpseo_sanitize_update_manifest(['version' => '0.4.0', 'package' => 'http://x/y.zip']) === [], 'Reject non-HTTPS package');
+expect(lpseo_sanitize_update_manifest(['version' => '0.4.0']) === [], 'Reject missing package');
+echo "GitHub updater manifest OK\n";
+

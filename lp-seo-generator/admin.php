@@ -170,7 +170,7 @@ function lpseo_dashboard() {
     lpseo_stat_card(esc_html('Disetujui & terkunci CSP'), $eligible);
     echo '</div>';
     echo '<p class="lpseo-hint">' . esc_html('Halaman duplikat (Jasa/Website/surakarta-689 dll.) dibersihkan otomatis setelah update. Tombol di bawah bisa dipakai kapan saja; LP asli dan induknya tetap dipertahankan, lalu URL-nya diperbaiki.') . '</p>';
-    echo '<a class="button" href="' . esc_url(wp_nonce_url(admin_url('admin-post.php?action=lpseo_cleanup_parents'), 'lpseo_cleanup_parents')) . '">' . esc_html('Bersihkan duplikat & perbaiki URL') . '</a>';
+    lpseo_cleanup_form();
     $notice_key = 'lpseo_cleanup_notice_' . get_current_user_id();
     $notice = get_transient($notice_key);
     if (is_string($notice)) {
@@ -269,7 +269,16 @@ function lpseo_queue_cleanup() {
     set_transient('lpseo_cleanup_needed', 1, DAY_IN_SECONDS);
 }
 
-/** Auto-redirect to the batch cleanup when the plugin pages are opened. */
+/** POST form for the manual cleanup button (no expiring GET link). */
+function lpseo_cleanup_form() {
+    echo '<form class="lpseo-cleanup-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+    echo '<input type="hidden" name="action" value="lpseo_cleanup_parents">';
+    wp_nonce_field('lpseo_cleanup_parents');
+    echo '<button type="submit" class="button">' . esc_html('Bersihkan duplikat & perbaiki URL') . '</button>';
+    echo '</form>';
+}
+
+/** Clean up in batches directly when plugin pages are opened (no nonce link). */
 add_action('admin_init', function () {
     if (!get_transient('lpseo_cleanup_needed')) {
         return;
@@ -281,8 +290,13 @@ add_action('admin_init', function () {
     if (strpos($page, 'lpseo') !== 0 || !current_user_can('edit_pages')) {
         return;
     }
-    wp_safe_redirect(wp_nonce_url(admin_url('admin-post.php?action=lpseo_cleanup_parents'), 'lpseo_cleanup_parents'));
-    exit;
+    $deleted = lpseo_cleanup_orphan_parents(500);
+    if ($deleted >= 500) {
+        return; // remaining duplicates handled on next page load
+    }
+    delete_transient('lpseo_cleanup_needed');
+    $fixed = lpseo_repair_lp_urls();
+    set_transient('lpseo_cleanup_notice_' . get_current_user_id(), $deleted . ' duplikat dihapus, ' . $fixed . ' URL LP diperbaiki. Bersih.', 120);
 });
 
 add_action('admin_post_lpseo_cleanup_parents', function () {
@@ -290,15 +304,15 @@ add_action('admin_post_lpseo_cleanup_parents', function () {
         wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
     }
     check_admin_referer('lpseo_cleanup_parents');
-    $deleted = lpseo_cleanup_orphan_parents(200);
-    if ($deleted >= 200) {
-        // More duplicates remain — continue in another batch.
-        wp_safe_redirect(wp_nonce_url(admin_url('admin-post.php?action=lpseo_cleanup_parents'), 'lpseo_cleanup_parents'));
-        exit;
+    $deleted = lpseo_cleanup_orphan_parents(500);
+    if ($deleted >= 500) {
+        // Transient keeps the automatic batch cleanup going on next page load.
+        set_transient('lpseo_cleanup_notice_' . get_current_user_id(), $deleted . ' duplikat dibersihkan, masih berlanjut…', 120);
+    } else {
+        delete_transient('lpseo_cleanup_needed');
+        $fixed = lpseo_repair_lp_urls();
+        set_transient('lpseo_cleanup_notice_' . get_current_user_id(), $deleted . ' duplikat dihapus, ' . $fixed . ' URL LP diperbaiki. Bersih.', 120);
     }
-    delete_transient('lpseo_cleanup_needed');
-    $fixed = lpseo_repair_lp_urls();
-    set_transient('lpseo_cleanup_notice_' . get_current_user_id(), $deleted . ' duplikat dihapus, ' . $fixed . ' URL LP diperbaiki. Bersih.', 120);
     wp_safe_redirect(admin_url('admin.php?page=lpseo-dashboard'));
     exit;
 });
@@ -310,7 +324,8 @@ function lpseo_stat_card($label, $value) {
 function lpseo_list_pages() {
     echo '<div class="wrap lpseo-admin"><h1 class="wp-heading-inline">' . esc_html('Daftar Landing Page') . '</h1> ';
     echo '<a class="page-title-action" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">' . esc_html('Buat Landing Page') . '</a> ';
-    echo '<a class="page-title-action" href="' . esc_url(wp_nonce_url(admin_url('admin-post.php?action=lpseo_cleanup_parents'), 'lpseo_cleanup_parents')) . '">' . esc_html('Bersihkan duplikat') . '</a><hr class="wp-header-end">';
+    lpseo_cleanup_form();
+    echo '<hr class="wp-header-end">';
     $notice_key = 'lpseo_cleanup_notice_' . get_current_user_id();
     $notice = get_transient($notice_key);
     if (is_string($notice)) {

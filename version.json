@@ -1,9 +1,9 @@
 {
-  "version": "0.4.6",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.6/lp-seo-generator-0.4.6.zip",
+  "version": "0.4.7",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.7/lp-seo-generator-0.4.7.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Pembersihan otomatis kini juga menangkap duplikat <code>surakarta-689</code>, <code>surakarta-691</code>, <code>jasa-2</code>, <code>website-3</code>, dll. LP asli tidak pernah dihapus.</li><li>Setelah pembersihan, URL LP diperbaiki otomatis ke struktur hierarkis <code>/jasa/website/&lt;kota&gt;/</code>.</li><li>Tombol <strong>Bersihkan duplikat &amp; perbaiki URL</strong> tersedia di Dashboard dan Daftar LP.</li></ul>"
+  "changelog": "<ul><li>Mengatasi error <strong>“Tautan kadaluarsa”</strong>: pembersihan tidak lagi memakai link nonce GET, melainkan form POST + pembersihan otomatis per halaman plugin.</li><li>Pembersihan tetap menangkap <code>surakarta-689</code>, <code>surakarta-691</code>, <code>jasa-2</code>, <code>website-3</code>, dll.; LP asli dilindungi.</li><li>Setelah selesai, URL LP diperbaiki ke <code>/jasa/website/&lt;kota&gt;/</code>.</li></ul>"
 }

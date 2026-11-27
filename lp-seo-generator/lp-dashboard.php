@@ -10,7 +10,7 @@ function lpseo_lp_url($post_id, $tab = '', $message = '') {
     if ($message !== '') {
         $args['lpseo_msg'] = $message;
     }
-    return add_query_arg($args, admin_url('admin.php'));
+    return lpseo_clean_url(add_query_arg($args, admin_url('admin.php')));
 }
 
 function lpseo_lp_current() {
@@ -36,6 +36,26 @@ add_action('admin_post_lpseo_lp_theme', function () {
     update_post_meta($post->ID, '_lpseo_brief', wp_slash($brief));
     set_transient('lpseo_lp_notice_' . get_current_user_id(), 'Tampilan LP diubah ke ' . $theme . '.', 120);
     wp_safe_redirect(lpseo_lp_url($post->ID, 'tampilan'));
+    exit;
+});
+
+add_action('admin_post_lpseo_lp_fix_url', function () {
+    $post = lpseo_lp_current();
+    if (!$post) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    check_admin_referer('lpseo_lp_fix_url_' . $post->ID);
+    $brief = get_post_meta($post->ID, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    $brief['parent_path'] = function_exists('lpseo_derive_parent_path')
+        ? lpseo_derive_parent_path($brief['keyword'] ?? '', $brief['market'] ?? '', $brief['type'] ?? 'service')
+        : 'jasa/website';
+    $brief['slug'] = sanitize_title($brief['market'] ?? $post->post_name);
+    update_post_meta($post->ID, '_lpseo_brief', wp_slash($brief));
+    lpseo_apply_url_structure($post->ID, $brief);
+    if (function_exists('flush_rewrite_rules')) { flush_rewrite_rules(false); }
+    set_transient('lpseo_lp_notice_' . get_current_user_id(), 'Struktur URL diperbaiki: /' . $brief['parent_path'] . '/' . $brief['slug'] . '/', 120);
+    wp_safe_redirect(lpseo_lp_url($post->ID, 'seo'));
     exit;
 });
 
@@ -96,7 +116,12 @@ function lpseo_lp_dashboard_page() {
         echo '<p>SEO title: ' . esc_html(lpseo_seo_title_text($post->ID)) . '</p>';
         echo '<p>Meta description: ' . esc_html(lpseo_seo_description_text($post->ID)) . '</p>';
         echo '<p>Canonical: <a href="' . esc_url(lpseo_canonical()) . '">' . esc_html(lpseo_canonical()) . '</a></p>';
-        echo '<p>Canonical path: /jasa/website/' . esc_html($post->post_name) . '/</p>';
+        $brief_path = isset($brief['parent_path']) && $brief['parent_path'] !== '' ? trim($brief['parent_path'], '/') : 'jasa/website';
+        echo '<p>Struktur URL: /' . esc_html($brief_path . '/' . $post->post_name) . '/</p>';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        echo '<input type="hidden" name="action" value="lpseo_lp_fix_url"><input type="hidden" name="lp_post_id" value="' . (int) $post->ID . '">';
+        wp_nonce_field('lpseo_lp_fix_url_' . $post->ID);
+        echo '<button class="button">' . esc_html('Sesuaikan URL dari keyword') . '</button></form>';
     } elseif ($tab === 'tampilan') {
         echo '<h2>Tampilan LP</h2>';
         echo '<p class="lpseo-hint">' . esc_html('Pilih tema LP. Pengunjung akan melihat tema ini; Anda bisa mengganti kapan saja.') . '</p>';

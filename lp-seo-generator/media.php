@@ -135,6 +135,52 @@ function lpseo_generate_image($post_id, array $brief, array $settings) {
     return (int) $attach_id;
 }
 
+/** Local cover fallback (GD) when AI image is unavailable — always gives the LP a hero visual. */
+function lpseo_generate_cover_fallback($post_id, array $brief) {
+    if (!function_exists('imagecreatetruecolor')) {
+        return new WP_Error('gd', 'Ekstensi GD tidak tersedia.');
+    }
+    $width = 1200; $height = 630;
+    $image = imagecreatetruecolor($width, $height);
+    $c1 = [30, 58, 95]; $c2 = [18, 40, 63];
+    for ($y = 0; $y < $height; $y++) {
+        $ratio = $y / $height;
+        $r = (int) ($c1[0] * (1 - $ratio) + $c2[0] * $ratio);
+        $g = (int) ($c1[1] * (1 - $ratio) + $c2[1] * $ratio);
+        $b = (int) ($c1[2] * (1 - $ratio) + $c2[2] * $ratio);
+        imagefilledrectangle($image, 0, $y, $width, $y + 1, imagecolorallocate($image, $r, $g, $b));
+    }
+    $white = imagecolorallocate($image, 255, 255, 255);
+    $gold = imagecolorallocate($image, 231, 182, 92);
+    $brand = preg_replace('/[^A-Za-z0-9 ]/', '', (string) lpseo_brand($brief, lpseo_settings()));
+    imagestring($image, 5, 60, 80, 'LP SEO GENERATOR', $gold);
+    imagestring($image, 4, 60, 130, substr($brand ?: 'Local Business', 0, 40), $white);
+    imagestring($image, 3, 60, 560, 'Prepared by AI - LP SEO Generator', $white);
+    ob_start();
+    imagepng($image);
+    $bytes = ob_get_clean();
+    imagedestroy($image);
+
+    if (!function_exists('wp_upload_bits')) { require_once ABSPATH . 'wp-admin/includes/file.php'; }
+    $name = 'lpseo-cover-' . (int) $post_id . '-' . gmdate('YmdHis') . '.png';
+    $upload = wp_upload_bits($name, null, $bytes);
+    if (!empty($upload['error']) || empty($upload['file'])) { return new WP_Error('upload', 'Gagal menyimpan cover.'); }
+    if (!function_exists('wp_insert_attachment')) { require_once ABSPATH . 'wp-admin/includes/post.php'; }
+    $attach_id = wp_insert_attachment([
+        'guid' => $upload['url'], 'post_mime_type' => 'image/png',
+        'post_title' => 'Cover LP ' . (int) $post_id, 'post_status' => 'inherit', 'post_parent' => (int) $post_id,
+    ], $upload['file'], (int) $post_id);
+    if (is_wp_error($attach_id)) { return $attach_id; }
+    if (!function_exists('wp_update_attachment_metadata')) { require_once ABSPATH . 'wp-admin/includes/image.php'; }
+    wp_update_attachment_metadata($attach_id, [
+        'width' => $width, 'height' => $height,
+        'file' => get_post_meta($attach_id, '_wp_attached_file', true),
+        'mime-type' => 'image/png',
+    ]);
+    update_post_meta($attach_id, '_lpseo_image_source', 'local-cover');
+    return (int) $attach_id;
+}
+
 /** Register the "Generate gambar" admin action. */
 function lpseo_image_hook() {
     add_action('admin_post_lpseo_generate_image', 'lpseo_generate_image_action');

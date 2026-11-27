@@ -71,9 +71,14 @@ function lpseo_support_validate($document, $title) {
 }
 
 /** Render safe HTML with one brand link in the opening paragraph. */
-function lpseo_support_render(array $article, $brand_url, $brand) {
+function lpseo_support_render(array $article, $brand_url, $brand, $lp_url = '', $lp_keyword = '') {
     $html = "<!-- wp:html -->\n";
     $html .= '<p>' . esc_html($article['intro']) . '</p>' . "\n";
+    // Exactly one contextual link using the LP target keyword as anchor.
+    if ($lp_keyword !== '' && $lp_url !== '') {
+        $html .= '<p>' . esc_html__('Lihat panduan lengkap: ', 'lp-seo-generator') .
+            '<a href="' . esc_url($lp_url) . '">' . esc_html($lp_keyword) . '</a>.</p>' . "\n";
+    }
     if ($brand !== '' && is_string($brand_url) && $brand_url !== '') {
         $html .= '<p>' . esc_html__('Artikel ini disiapkan oleh ', 'lp-seo-generator') .
             '<a href="' . esc_url($brand_url) . '">' . esc_html($brand) . '</a>.</p>' . "\n";
@@ -136,7 +141,7 @@ function lpseo_generate_support_article($lp_id, array $brief, array $settings, a
         return new WP_Error('lp_not_approved', 'Approval berubah saat artikel dibuat.');
     }
     $brand_url = ($brief['brand_link'] ?? 'landing') === 'root' ? home_url('/') : get_permalink($lp_id);
-    $content = lpseo_support_render($article, $brand_url, $brand);
+    $content = lpseo_support_render($article, $brand_url, $brand, get_permalink((int) $lp_id), (string) ($brief['keyword'] ?? ''));
     // Support articles are WordPress Posts, not Pages; the LP remains the Page/SILO head.
     $post_id = wp_insert_post(wp_slash([
         'post_type' => 'post', 'post_status' => 'draft',
@@ -328,6 +333,47 @@ function lpseo_support_pre_get_posts($query) {
     }
 }
 add_action('pre_get_posts', 'lpseo_support_pre_get_posts');
+
+/** Schedule a support post according to Settings (posts per day). */
+function lpseo_schedule_support_post($draft_id, $index) {
+    $settings = lpseo_settings();
+    if (empty($settings['schedule_enabled'])) {
+        return false;
+    }
+    $per_day = min(4, max(1, absint($settings['posts_per_day'] ?? 1)));
+    $day_offset = (int) floor((int) $index / $per_day);
+    $slot = (int) $index % $per_day;
+    $now = current_time('timestamp');
+    $base = $now + ($day_offset * DAY_IN_SECONDS);
+    $date = date('Y-m-d', $base) . ' ' . sprintf('%02d', 9 + ($slot * 3)) . ':00:00';
+    $timestamp = strtotime($date);
+    // Never schedule in the past — WordPress would publish immediately.
+    if ($timestamp <= $now + 3600) {
+        $timestamp += DAY_IN_SECONDS;
+        $date = date('Y-m-d H:i:s', $timestamp);
+    }
+    update_post_meta((int) $draft_id, '_lpseo_scheduled_for', $date);
+    $gmt_timestamp = strtotime((string) get_gmt_from_date($date));
+    wp_schedule_single_event($gmt_timestamp, 'lpseo_publish_support', [(int) $draft_id]);
+    return $date;
+}
+
+/** Publish a scheduled support post, rechecking LP approval first. */
+function lpseo_publish_support_callback($draft_id) {
+    $draft_id = (int) $draft_id;
+    $post = get_post($draft_id);
+    if (!$post || $post->post_type !== 'post' || $post->post_status === 'publish') {
+        return;
+    }
+    $lp_id = (int) get_post_meta($draft_id, '_lpseo_lp_post_id', true);
+    if ($lp_id && !lpseo_can_generate_support($lp_id)) {
+        update_post_meta($draft_id, '_lpseo_schedule_blocked', gmdate('c'));
+        return; // approval revoked/changed — keep as draft
+    }
+    wp_update_post(['ID' => $draft_id, 'post_status' => 'publish']);
+    delete_post_meta($draft_id, '_lpseo_scheduled_for');
+}
+add_action('lpseo_publish_support', 'lpseo_publish_support_callback');
 
 /** Register admin actions. */
 function lpseo_support_hook() {

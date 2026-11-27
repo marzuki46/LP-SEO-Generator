@@ -40,7 +40,7 @@ function lpseo_support_article_or_local($lp_id, array $brief, array $topic) {
     $article = lpseo_support_local_article($brief, $topic);
     $brand = lpseo_brand($brief, lpseo_settings());
     $brand_url = ($brief['brand_link'] ?? 'landing') === 'root' ? home_url('/') : get_permalink((int) $lp_id);
-    $content = lpseo_support_render($article, $brand_url, $brand);
+    $content = lpseo_support_render($article, $brand_url, $brand, get_permalink((int) $lp_id), (string) ($brief['keyword'] ?? ''));
     $post_id = wp_insert_post(wp_slash([
         'post_type' => 'post', 'post_status' => 'draft',
         'post_title' => $article['title'], 'post_content' => $content,
@@ -55,6 +55,30 @@ function lpseo_support_article_or_local($lp_id, array $brief, array $topic) {
     return (int) $post_id;
 }
 
+/** Derive /jasa/<layanan>/<kota>/ from keyword, e.g. jasa seo lokal semarang -> jasa/seo. */
+function lpseo_derive_parent_path($keyword, $market = '', $type = 'service') {
+    $text = strtolower((string) $keyword);
+    $stop = ['jasa', 'jasa pembuatan', 'pembuatan', 'buat', 'lokal', 'di', 'untuk', 'service', 'seo lokal',
+        'konsultan', 'penawaran', 'harga', 'terbaik', 'profesional', 'murah'];
+    if ($market !== '') {
+        $text = str_ireplace((string) $market, ' ', $text);
+    }
+    foreach ($stop as $word) {
+        $text = preg_replace('/\b' . preg_quote($word, '/') . '\b/', ' ', $text);
+    }
+    $text = trim(preg_replace('/[^a-z0-9]+/', ' ', $text));
+    $tokens = array_slice(preg_split('/\s+/', $text) ?: [], 0, 3);
+    $service = implode('-', array_filter($tokens));
+    if ($service === '') {
+        $service = 'website';
+    }
+    $prefix = 'jasa';
+    if ($type === 'digital') { $prefix = 'produk-digital'; }
+    if ($type === 'physical') { $prefix = 'produk'; }
+    if ($type === 'amazon') { $prefix = 'review'; }
+    return $prefix . '/' . $service;
+}
+
 function lpseo_wizard_url($step, $lp_id = 0, $message = '') {
     $args = ['page' => 'lpseo-create', 'step' => (int) $step];
     if ($lp_id) {
@@ -63,7 +87,7 @@ function lpseo_wizard_url($step, $lp_id = 0, $message = '') {
     if ($message !== '') {
         $args['lpseo_msg'] = $message;
     }
-    return add_query_arg($args, admin_url('admin.php'));
+    return lpseo_clean_url(add_query_arg($args, admin_url('admin.php')));
 }
 
 function lpseo_wizard_redirect($step, $lp_id = 0, $message = '') {
@@ -109,9 +133,11 @@ add_action('admin_post_lpseo_wizard_step1', function () {
     } elseif (($wizard_settings['gemini_model'] ?? '') !== '' && lpseo_api_key('gemini', $wizard_settings) !== '') {
         $provider = 'gemini';
     }
+    $keyword_value = sanitize_text_field($_POST['keyword'] ?? '');
+    $market_value = sanitize_text_field($_POST['market'] ?? '');
     $brief = [
-        'keyword' => sanitize_text_field($_POST['keyword'] ?? ''),
-        'market' => sanitize_text_field($_POST['market'] ?? ''),
+        'keyword' => $keyword_value,
+        'market' => $market_value,
         'brand' => sanitize_text_field($_POST['brand'] ?? ''),
         'brand_profile' => sanitize_key($_POST['brand_profile'] ?? ''),
         'offer' => sanitize_textarea_field($_POST['offer'] ?? ''),
@@ -120,7 +146,12 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         'whatsapp_number' => sanitize_text_field($_POST['whatsapp_number'] ?? ''),
         'brand_link' => 'landing', 'cta' => '',
         'pricing_count' => isset($_POST['pricing_count']) ? sanitize_text_field($_POST['pricing_count']) : '0',
-        'parent_path' => 'jasa/website', 'slug' => sanitize_title($_POST['market'] ?? ''),
+        'parent_path' => isset($_POST['parent_path']) && trim((string) $_POST['parent_path']) !== ''
+            ? sanitize_text_field($_POST['parent_path'])
+            : lpseo_derive_parent_path($keyword_value, $market_value, $type),
+        'slug' => isset($_POST['slug']) && trim((string) $_POST['slug']) !== ''
+            ? sanitize_title($_POST['slug'])
+            : sanitize_title($market_value),
     ];
     $cards = absint($brief['pricing_count']);
     if ($cards > 4) {
@@ -150,6 +181,12 @@ add_action('admin_post_lpseo_wizard_step1', function () {
     if (!is_wp_error($content)) {
         wp_update_post(wp_slash(['ID' => $post, 'post_content' => $content]));
         update_post_meta($post, '_lpseo_generation_source', $source);
+    }
+    if (!has_post_thumbnail($post) && function_exists('lpseo_generate_cover_fallback')) {
+        $cover = lpseo_generate_cover_fallback($post, $brief);
+        if (!is_wp_error($cover)) {
+            set_post_thumbnail($post, (int) $cover);
+        }
     }
     lpseo_wizard_redirect(2, $post, $notice);
 });
@@ -181,7 +218,16 @@ add_action('admin_post_lpseo_wizard_step2', function () {
         $topics = lpseo_support_topics($brief, $post->ID);
     }
     update_post_meta($post->ID, '_lpseo_topics', $topics);
-    lpseo_wizard_redirect(3, $post->ID, 'LP disetujui, diterbitkan, dan topik dibuat.');
+    if (!empty($topics)) {
+        // Auto-generate article drafts right after topics (one AI call per request).
+        set_transient('lpseo_wizard_lp_' . get_current_user_id(), (int) $post->ID, HOUR_IN_SECONDS);
+        $auto = wp_nonce_url(add_query_arg([
+            'action' => 'lpseo_wizard_step3', 'lp_post_id' => $post->ID, 'topic_index' => 0,
+        ], admin_url('admin-post.php')), lpseo_wizard_nonce(3, $post->ID));
+        wp_safe_redirect(lpseo_clean_url($auto));
+        exit;
+    }
+    lpseo_wizard_redirect(3, $post->ID, 'LP disetujui dan diterbitkan.');
 });
 
 /* Step 3: create all article drafts. */
@@ -221,11 +267,15 @@ add_action('admin_post_lpseo_wizard_step3', function () {
         $url = wp_nonce_url(add_query_arg([
             'action' => 'lpseo_wizard_step3', 'lp_post_id' => $post->ID, 'topic_index' => $next,
         ], admin_url('admin-post.php')), lpseo_wizard_nonce(3, $post->ID));
-        wp_safe_redirect($url);
+        wp_safe_redirect(lpseo_clean_url($url));
         exit;
     }
+    $scheduled = function_exists('lpseo_schedule_support_post') ? lpseo_schedule_support_post($draft, $index) : false;
     $topic['status'] = 'used';
     $topic['draft_id'] = (int) $draft;
+    if ($scheduled) {
+        $topic['scheduled_for'] = $scheduled;
+    }
     $topics[$index] = $topic;
     update_post_meta($post->ID, '_lpseo_topics', $topics);
 
@@ -240,7 +290,7 @@ add_action('admin_post_lpseo_wizard_step3', function () {
         $url = wp_nonce_url(add_query_arg([
             'action' => 'lpseo_wizard_step3', 'lp_post_id' => $post->ID, 'topic_index' => $next,
         ], admin_url('admin-post.php')), lpseo_wizard_nonce(3, $post->ID));
-        wp_safe_redirect($url);
+        wp_safe_redirect(lpseo_clean_url($url));
         exit;
     }
     delete_transient('lpseo_wizard_lp_' . get_current_user_id());
@@ -289,6 +339,9 @@ function lpseo_wizard_page() {
         echo '<p><label>Nomor WhatsApp (opsional) <input type="text" name="whatsapp_number" class="regular-text" placeholder="08123456789"></label></p>';
         echo '<p><label>Ringkasan penawaran (opsional) <textarea name="offer" rows="3" class="large-text"></textarea></label></p>';
         echo '<p><label>Jumlah price card <select name="pricing_count"><option value="0">Tanpa kartu harga</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label></p>';
+        echo '<p><label>Struktur URL (induk) <input type="text" name="parent_path" class="regular-text" placeholder="jasa/seo"></label> ' .
+            '<span class="lpseo-hint">Default otomatis dari keyword: /jasa/&lt;layanan&gt;/&lt;kota&gt;/</span></p>';
+        echo '<p><label>Slug halaman <input type="text" name="slug" class="regular-text" placeholder="semarang"></label></p>';
         submit_button('Buat & lanjut ke generate LP', 'primary');
         echo '</form>';
     } elseif ($step === 2) {

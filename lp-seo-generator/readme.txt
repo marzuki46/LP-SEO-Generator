@@ -4,7 +4,7 @@ Tags: landing page, seo, ai, local seo, silo
 Requires at least: 5.6
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.4.15
+Stable tag: 0.4.20
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,24 @@ LP SEO Generator adds a "Landing Page SEO" panel to native WordPress Pages, an L
 Updates are published as GitHub Releases on https://github.com/marzuki46/LP-SEO-Generator with a `lp-seo-generator-*.zip` asset and a `version.json` manifest. Once a newer version is published, **Dashboard → Plugins** shows **Update now** (one click, no manual upload), or use **Cek update**. No credentials are stored for public repos; optional `LPSEO_GITHUB_TOKEN` for private repos.
 
 == Changelog ==
+
+= 0.4.20 =
+* Small fixes: E.164 telephone in JSON-LD and cover attachment dimensions.
+
+= 0.4.19 =
+* Support post scheduling now uses WP-Cron with approval recheck; more reliable than `future` status.
+
+= 0.4.18 =
+* Fixed derived URL structure from wizard keyword/market and future-date scheduling.
+
+= 0.4.17 =
+* Fixed admin redirect URLs containing `&amp;`, which broke auto article generation after topic generation.
+
+= 0.4.16 =
+* Auto-generate support articles after topic generation; contextual links use the LP target keyword.
+* Post scheduling with configurable posts per day; automatic local hero cover when AI image is unavailable.
+* Full SEO metadata: Open Graph, Twitter Card, canonical, and JSON-LD (LocalBusiness, WebPage, BreadcrumbList, FAQPage, BlogPosting).
+* Configurable /jasa/<layanan>/<kota>/ URL structure derived from keyword.
 
 = 0.4.15 =
 * Retain LP context across SILO article generation redirects via a transient.

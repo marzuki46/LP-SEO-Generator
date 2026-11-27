@@ -479,6 +479,14 @@ add_action('admin_post_lpseo_topics_generate', function () {
         }
     }
     lpseo_topics_save($post->ID, $existing);
+    if (!empty($existing)) {
+        set_transient('lpseo_wizard_lp_' . get_current_user_id(), (int) $post->ID, HOUR_IN_SECONDS);
+        $auto = wp_nonce_url(add_query_arg([
+            'action' => 'lpseo_wizard_step3', 'lp_post_id' => $post->ID, 'topic_index' => 0,
+        ], admin_url('admin-post.php')), 'lpseo_wizard_3_' . $post->ID);
+        wp_safe_redirect(lpseo_clean_url($auto));
+        exit;
+    }
     lpseo_topics_redirect($post->ID, count($generated) . ' ide topik SILO dibuat oleh AI.');
 });
 
@@ -554,8 +562,12 @@ add_action('admin_post_lpseo_topic_draft', function () {
     if (is_wp_error($draft)) {
         lpseo_topics_redirect($post->ID, $draft->get_error_message());
     }
+    $scheduled = function_exists('lpseo_schedule_support_post') ? lpseo_schedule_support_post($draft, $index) : false;
     $topics[$index]['status'] = 'used';
     $topics[$index]['draft_id'] = (int) $draft;
+    if ($scheduled) {
+        $topics[$index]['scheduled_for'] = $scheduled;
+    }
     lpseo_topics_save($post->ID, $topics);
     lpseo_topics_redirect($post->ID, 'Draf artikel dibuat. Status topik: Terpakai.');
 });
@@ -606,7 +618,7 @@ function lpseo_topics_page() {
 
     echo '<nav class="lpseo-topic-tabs" aria-label="' . esc_attr('Filter status topik') . '">';
     foreach ($tabs as $key => $label) {
-        $url = add_query_arg(['page' => 'lpseo-topics', 'lp_post_id' => $lp_id, 'status' => $key], admin_url('admin.php'));
+        $url = lpseo_clean_url(add_query_arg(['page' => 'lpseo-topics', 'lp_post_id' => $lp_id, 'status' => $key], admin_url('admin.php')));
         echo '<a class="' . ($key === $tab ? 'current' : '') . '" href="' . esc_url($url) . '">' . esc_html($label) . '</a> ';
     }
     echo '</nav>';
@@ -671,6 +683,8 @@ add_action('admin_init', function () {
         }
         $settings['brand'] = isset($input['brand']) && is_string($input['brand']) ? sanitize_text_field($input['brand']) : '';
         $settings['theme'] = (isset($input['theme']) && $input['theme'] === 'dark') ? 'dark' : 'light';
+        $settings['schedule_enabled'] = !empty($input['schedule_enabled']) ? 1 : 0;
+        $settings['posts_per_day'] = min(4, max(1, absint($input['posts_per_day'] ?? 1)));
         $tag = isset($input['amazon_affiliate_tag']) && is_string($input['amazon_affiliate_tag']) ? sanitize_text_field($input['amazon_affiliate_tag']) : '';
         $settings['amazon_affiliate_tag'] = preg_match('/^[A-Za-z0-9_-]*$/', $tag) ? $tag : '';
         foreach (['gemini', 'router'] as $provider) {
@@ -708,6 +722,8 @@ function lpseo_settings_page() {
     echo '<table class="form-table lpseo-settings-table" role="presentation">';
     $fields = [
         'theme' => ['Tampilan LP default', ['light' => 'Terang (light)', 'dark' => 'Gelap (dark)']],
+        'schedule_enabled' => ['Jadwalkan artikel otomatis', ['0' => 'Tidak (simpan sebagai draf)', '1' => 'Ya (terbit terjadwal)']],
+        'posts_per_day' => ['Jumlah post per hari', 'text'],
         'brand' => ['Brand utama (dipakai LP bila brand khusus kosong)', 'text'],
         'brief' => ['Brief brand global', 'textarea'], 'brands' => ['Brand tersimpan (satu nama per baris)', 'textarea'],
         'gemini_model' => ['Model Gemini', 'text'], 'gemini_key' => ['API key Gemini', 'password'],
@@ -873,7 +889,7 @@ function lpseo_review_panel($post, array $brief) {
                 'action' => 'lpseo_support_draft', 'page_id' => $post->ID,
                 'revision' => $revision, 'topic' => $lpseo_index,
             ], admin_url('admin-post.php'));
-            $lpseo_url = wp_nonce_url($lpseo_url, 'lpseo_support_draft_' . $post->ID . '_' . $revision);
+            $lpseo_url = lpseo_clean_url(wp_nonce_url($lpseo_url, 'lpseo_support_draft_' . $post->ID . '_' . $revision));
             echo '<a class="button" href="' . esc_url($lpseo_url) . '">' .
                 esc_html('Buat draf ' . strtoupper($lpseo_topic['funnel']) . ': ' . ($lpseo_topic['title'] ?? '')) . '</a> ';
         }
@@ -1011,7 +1027,9 @@ function lpseo_apply_url_structure($post_id, array $brief) {
     $parent_path = isset($brief['parent_path']) && is_string($brief['parent_path']) ? trim($brief['parent_path']) : '';
     $slug = isset($brief['slug']) && is_string($brief['slug']) ? trim($brief['slug']) : '';
     // Defaults for a service LP: /jasa/website/<market>/
-    if ($parent_path === '' && $type === 'service') {
+    if ($parent_path === '' && function_exists('lpseo_derive_parent_path')) {
+        $parent_path = lpseo_derive_parent_path($brief['keyword'] ?? '', $brief['market'] ?? '', $type);
+    } elseif ($parent_path === '' && $type === 'service') {
         $parent_path = 'jasa/website';
     }
     if ($slug === '' && !empty($brief['market']) && is_string($brief['market'])) {
@@ -1232,7 +1250,7 @@ function lpseo_editor_revision($post) {
 }
 
 function lpseo_topics_url($post_id) {
-    return add_query_arg(['page' => 'lpseo-topics', 'lp_post_id' => (int) $post_id], admin_url('admin.php'));
+    return lpseo_clean_url(add_query_arg(['page' => 'lpseo-topics', 'lp_post_id' => (int) $post_id], admin_url('admin.php')));
 }
 
 function lpseo_action_url($post, $action, $revision, $extra = []) {
@@ -1240,7 +1258,7 @@ function lpseo_action_url($post, $action, $revision, $extra = []) {
         'action' => 'lpseo_' . $action, 'page_id' => $post->ID, 'revision' => $revision,
     ], $extra);
     $url = add_query_arg($args, admin_url('admin-post.php'));
-    return wp_nonce_url($url, 'lpseo_' . $action . '_' . $post->ID . '_' . $revision);
+    return lpseo_clean_url(wp_nonce_url($url, 'lpseo_' . $action . '_' . $post->ID . '_' . $revision));
 }
 
 function lpseo_action_link($post, $action, $label, $revision) {

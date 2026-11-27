@@ -1,9 +1,9 @@
 {
-  "version": "0.4.15",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.15/lp-seo-generator-0.4.15.zip",
+  "version": "0.4.20",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.20/lp-seo-generator-0.4.20.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Perbaikan lanjut-generate artikel SILO: LP ID disimpan di transient sehingga saat token/redirect tidak menghilangkan konteks LP.</li><li>Parser SSE 9Router, desain LP ui-ux-pro-max, theme switch, dan Workspace LP tetap tersedia.</li></ul>"
+  "changelog": "<ul><li>Perbaikan kecil: nomor telepon di schema JSON-LD memakai kode negara, metadata dimensi cover otomatis.</li><li>Auto content, link keyword LP, WP-Cron jadwal post, cover, SEO/JSON-LD, dan URL /jasa/&lt;layanan&gt;/&lt;kota&gt;/ tetap tersedia.</li></ul>"
 }

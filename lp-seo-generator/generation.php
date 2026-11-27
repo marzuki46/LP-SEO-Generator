@@ -365,15 +365,97 @@ function lpseo_inject_cta($html, $button) {
     return $html;
 }
 
-/**
- * Legacy LP generator orchestrator (kept during rollout).
- *
- * @return string|WP_Error
- */
+/** Deterministic local draft when no AI provider is configured/available. */
+function lpseo_generate_local_document(array $brief, array $plan, array $facts, $language, $settings) {
+    $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
+    $brand = lpseo_brand($brief, $settings);
+    $keyword = $str($brief['keyword'] ?? '');
+    $market = $str($brief['market'] ?? '');
+    $offer = $str($brief['offer'] ?? '');
+    $id = $language !== 'en-US';
+    $labels = $id ? [
+        'hero' => 'Solusi untuk ' . ($keyword !== '' ? $keyword : 'kebutuhan Anda'),
+        'service' => 'Lingkup layanan', 'deliverables' => 'Isi paket', 'specifications' => 'Spesifikasi',
+        'criteria' => 'Kriteria memilih', 'problem' => 'Masalah yang umum', 'impact' => 'Dampaknya',
+        'process' => 'Tahapan pengerjaan', 'coverage' => 'Area layanan', 'requirements' => 'Persyaratan',
+        'delivery' => 'Cara akses', 'license' => 'Lisensi dan dukungan', 'shipping' => 'Pemesanan dan pengiriman',
+        'care' => 'Perawatan dan garansi', 'advantages' => 'Keunggulan praktis', 'benefits' => 'Manfaat',
+        'pricing' => 'Harga dan penawaran', 'faq' => 'Pertanyaan umum', 'contact' => 'Langkah berikutnya',
+        'shortlist' => 'Perbandingan pilihan',
+    ] : [
+        'hero' => 'A solution for ' . ($keyword !== '' ? $keyword : 'your needs'),
+        'service' => 'Scope of service', 'deliverables' => 'What you receive', 'specifications' => 'Specifications',
+        'criteria' => 'How to compare', 'problem' => 'Common problem', 'impact' => 'Why it matters',
+        'process' => 'Our process', 'coverage' => 'Service coverage', 'requirements' => 'Requirements',
+        'delivery' => 'Access after purchase', 'license' => 'License and support', 'shipping' => 'Ordering and delivery',
+        'care' => 'Care and warranty', 'advantages' => 'Practical advantages', 'benefits' => 'Benefits',
+        'pricing' => 'Pricing', 'faq' => 'FAQ', 'contact' => 'Next step', 'shortlist' => 'Shortlist comparison',
+    ];
+    $prices = lpseo_price_cards_data($brief + ['type' => $brief['type'] ?? 'service']);
+    $price_text = '';
+    foreach ($prices as $card) {
+        $price_text .= ($card['title'] !== '' ? $card['title'] : 'Paket') . ': ' .
+            ($card['price'] !== '' ? $card['price'] : ($id ? 'hubungi kami' : 'contact us')) . '. ';
+    }
+    $doc = [];
+    foreach (array_keys($plan) as $section) {
+        $heading = isset($labels[$section]) ? $labels[$section] : ucfirst(str_replace('_', ' ', $section));
+        $paragraphs = [];
+        if ($section === 'hero') {
+            $paragraphs[] = $offer !== '' ? $offer : ($keyword !== '' ? $keyword : '');
+            if ($market !== '') {
+                $paragraphs[] = $id ? 'Fokus layanan: ' . $market . '.' : 'Service focus: ' . $market . '.';
+            }
+            if ($brand !== '') {
+                $paragraphs[] = $id ? 'Disiapkan oleh ' . $brand . '.' : 'Prepared by ' . $brand . '.';
+            }
+        } elseif ($section === 'pricing') {
+            $paragraphs[] = $price_text !== '' ? trim($price_text) : ($id
+                ? 'Harga tidak dicantumkan. Silakan minta penawaran sesuai kebutuhan.'
+                : 'Prices are not listed. Please request a quote.');
+        } elseif ($section === 'faq') {
+            $paragraphs[] = $id
+                ? 'Apakah layanan bisa disesuaikan? Ya, mengikuti data yang Anda berikan.'
+                : 'Can this be tailored? Yes, based on the information you provide.';
+            $paragraphs[] = $id
+                ? 'Bagaimana cara memesan? Gunakan tombol penawaran di halaman ini.'
+                : 'How to order? Use the quote button on this page.';
+        } elseif ($section === 'contact') {
+            $paragraphs[] = $id ? 'Hubungi kami untuk langkah berikutnya dan penawaran.' : 'Contact us for the next step and a quote.';
+        } else {
+            $fact_key = $section;
+            $fact = isset($facts[$fact_key]) && is_string($facts[$fact_key]) ? trim($facts[$fact_key]) : '';
+            if ($fact !== '') {
+                $paragraphs[] = $fact;
+            } elseif ($offer !== '') {
+                $paragraphs[] = $offer;
+            } elseif ($market !== '') {
+                $paragraphs[] = ($id ? 'Area target: ' : 'Target market: ') . $market . '.';
+            } else {
+                $paragraphs[] = $id ? 'Detail mengikuti brief yang tersedia.' : 'Details follow the supplied brief.';
+            }
+        }
+        $doc[$section] = ['heading' => $heading, 'paragraphs' => array_values(array_filter($paragraphs, static function ($p) { return $p !== ''; }))];
+    }
+    return $doc;
+}
+
+/** Legacy LP generator orchestrator (kept during rollout). */
 function lpseo_generate_page(array $brief, array $settings) {
     $config = lpseo_ai_provider($brief, $settings);
     if (is_wp_error($config)) {
-        return $config;
+        // Keep the LP usable: fall back to a deterministic draft from supplied data.
+        $type = isset($brief['type']) && is_string($brief['type']) ? $brief['type'] : 'service';
+        $framework = isset($brief['framework']) && is_string($brief['framework']) ? $brief['framework'] : 'aida';
+        $language = ($brief['language'] ?? 'id-ID') === 'en-US' ? 'en-US' : 'id-ID';
+        $plan = lpseo_section_plan($brief + ['type' => $type, 'framework' => $framework]);
+        $facts = isset($brief['category_facts']) && is_array($brief['category_facts']) ? $brief['category_facts'] : [];
+        $doc = lpseo_generate_local_document($brief, $plan, $facts, $language, $settings);
+        $html = lpseo_render_sections($doc, array_keys($plan));
+        $html = lpseo_inject_price_cards($html, lpseo_price_cards_html($brief + ['type' => $type]));
+        $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
+        $GLOBALS['lpseo_last_generation_source'] = 'local';
+        return "<!-- wp:html -->\n" . $html . '<!-- /wp:html -->';
     }
 
     $type = isset($brief['type']) && is_string($brief['type']) ? $brief['type'] : 'service';
@@ -442,6 +524,7 @@ function lpseo_generate_page(array $brief, array $settings) {
     $html = lpseo_render_sections($validated, $sections);
     $html = lpseo_inject_price_cards($html, lpseo_price_cards_html($brief + ['type' => $type]));
     $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
+    $GLOBALS['lpseo_last_generation_source'] = 'ai';
     return "<!-- wp:html -->\n" . $html . '<!-- /wp:html -->';
 }
 
@@ -479,11 +562,40 @@ function lpseo_suggest_fallback(array $brief, array $settings, $post_title = '')
         'seo_description' => $str($brief['offer'] ?? ''),
         'category_fields' => [],
     ];
+    $offer = $doc['offer'] !== '' ? $doc['offer'] : $doc['keyword'];
+    $doc['offer'] = $offer;
+    $market = $doc['market'];
+    $pricing_hint = '';
+    foreach (lpseo_price_cards_data($brief + ['type' => $type]) as $card) {
+        $pricing_hint .= ($card['title'] !== '' ? $card['title'] : 'Paket') . ': ' .
+            ($card['price'] !== '' ? $card['price'] : ($language === 'en-US' ? 'contact us' : 'hubungi kami')) . '. ';
+    }
+    if ($pricing_hint === '') {
+        $pricing_hint = $language === 'en-US' ? 'Please request a quote.' : 'Silakan minta penawaran.';
+    }
+    $process_hint = $language === 'en-US'
+        ? 'Discuss needs → structure → design & copy → review → revision → publish.'
+        : 'Diskusi kebutuhan → susun struktur → desain & konten → review → revisi → terbit.';
     foreach ($category_keys as $key) {
-        $doc['category_fields'][$key] = in_array($key, ['pricing', 'proof', 'catalog'], true)
-            ? '' : $str($brief['category_facts'][$key] ?? '');
+        $value = $str($brief['category_facts'][$key] ?? '');
+        if ($value === '') {
+            if ($key === 'scope' || $key === 'deliverables' || $key === 'criteria' || $key === 'requirements' || $key === 'specifications') {
+                $value = $offer;
+            } elseif ($key === 'coverage') {
+                $value = $market !== '' ? ($language === 'en-US' ? 'Service area: ' : 'Area layanan: ') . $market . '.' : '';
+            } elseif ($key === 'process' || $key === 'delivery' || $key === 'shipping' || $key === 'care' || $key === 'license') {
+                $value = $process_hint;
+            } elseif ($key === 'pricing') {
+                $value = $pricing_hint;
+            }
+        }
+        $doc['category_fields'][$key] = $value;
     }
     $suggestion = lpseo_sanitize_suggestion($doc, $type, $category_keys, $language);
+    // Pricing derived from user-supplied price cards is safe to keep.
+    if ($pricing_hint !== '' && array_key_exists('pricing', $suggestion['category_fields'])) {
+        $suggestion['category_fields']['pricing'] = trim($pricing_hint);
+    }
     $suggestion['source'] = 'local';
     return $suggestion;
 }

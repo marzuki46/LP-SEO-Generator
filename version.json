@@ -1,9 +1,9 @@
 {
-  "version": "0.4.2",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.2/lp-seo-generator-0.4.2.zip",
+  "version": "0.4.3",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.3/lp-seo-generator-0.4.3.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Perintah <strong>Generate LP</strong> mudah ditemukan: tombol di Dashboard, Daftar LP (kolom Aksi), dan panel editor — AI yang menulis copy, user hanya input data.</li><li><strong>Price card 1–4 paket</strong>: isi nama, harga, ringkasan, fitur; AI menyusun copy kartu tanpa mengarang harga.</li><li><strong>Generate topik terkait LP</strong> dari Daftar LP / editor; lalu buat draf artikel TOFU/MOFU/BOFU per topik.</li><li>CTA WhatsApp/Amazon/manual, brand utama dari Pengaturan, permalink hierarkis, gambar AI, dan proteksi warna tema tetap tersedia.</li></ul>"
+  "changelog": "<ul><li><strong>Perbaikan duplikat</strong>: halaman induk (Jasa/Website) tidak lagi tersimpan sebagai LP; alat <strong>Bersihkan induk duplikat</strong> di Dashboard.</li><li><strong>Generate saran untuk form</strong> kini mengisi juga field kategori (lingkup, area, proses, harga dari price card).</li><li><strong>Generate LP</strong> menghasilkan konten lengkap walau provider AI belum terkonfigurasi (draft lokal dari data brief), dan bisa dijalankan ulang pada LP sudah terbit.</li><li>Perbaikan dark-mode kontras LP.</li></ul>"
 }

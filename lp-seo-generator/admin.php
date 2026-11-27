@@ -127,6 +127,10 @@ function lpseo_managed_pages() {
         'post_type' => 'page', 'post_status' => ['draft', 'pending', 'future', 'publish', 'private'],
         'meta_key' => '_lpseo_brief', 'numberposts' => -1,
     ]), static function ($page) {
+        // Structural parent pages created for /jasa/website/... are not LPs.
+        if (get_post_meta($page->ID, '_lpseo_parent_page', true)) {
+            return false;
+        }
         return current_user_can('edit_post', $page->ID);
     });
 }
@@ -154,8 +158,75 @@ function lpseo_dashboard() {
     lpseo_stat_card(esc_html('Total LP'), $total);
     lpseo_stat_card(esc_html('Sudah terbit'), $published);
     lpseo_stat_card(esc_html('Disetujui & terkunci CSP'), $eligible);
-    echo '</div></div>';
+    echo '</div>';
+    echo '<p class="lpseo-hint">' . esc_html('Jika daftar LP penuh halaman induk "Jasa"/"Website" duplikat, hapus-duplikat di bawah. Halaman induk yang dipakai LP tetap dipertahankan.') . '</p>';
+    echo '<a class="button" href="' . esc_url(wp_nonce_url(admin_url('admin-post.php?action=lpseo_cleanup_parents'), 'lpseo_cleanup_parents')) . '">' . esc_html('Bersihkan induk duplikat') . '</a>';
+    $notice_key = 'lpseo_cleanup_notice_' . get_current_user_id();
+    $notice = get_transient($notice_key);
+    if (is_string($notice)) {
+        delete_transient($notice_key);
+        echo '<p role="status" class="lpseo-notice">' . esc_html($notice) . '</p>';
+    }
+    echo '</div>';
 }
+
+/** Remove duplicate structural parent pages accidentally saved as LPs. */
+function lpseo_cleanup_orphan_parents() {
+    $keep = [];
+    $lps = get_posts([
+        'post_type' => 'page', 'post_status' => 'any', 'numberposts' => -1,
+        'meta_key' => '_lpseo_brief', 'fields' => 'ids', 'suppress_filters' => true,
+    ]);
+    foreach ($lps as $lp_id) {
+        $brief = get_post_meta((int) $lp_id, '_lpseo_brief', true);
+        if (!is_array($brief) || empty($brief['keyword'])) {
+            continue;
+        }
+        $parent = (int) get_post_field('post_parent', (int) $lp_id);
+        if ($parent) {
+            $keep[$parent] = true;
+            $grand = (int) get_post_field('post_parent', $parent);
+            if ($grand) {
+                $keep[$grand] = true;
+            }
+        }
+    }
+    $candidates = get_posts([
+        'post_type' => 'page', 'post_status' => 'any', 'numberposts' => -1,
+        'meta_key' => '_lpseo_brief', 'suppress_filters' => true,
+    ]);
+    $deleted = 0;
+    foreach ($candidates as $page) {
+        if (isset($keep[(int) $page->ID])) {
+            continue;
+        }
+        $slug = isset($page->post_name) ? strtolower(trim($page->post_name)) : '';
+        $title = isset($page->post_title) ? strtolower(trim($page->post_title)) : '';
+        if (!in_array($slug, ['jasa', 'website'], true)) {
+            continue;
+        }
+        if (!in_array($title, ['jasa', 'website'], true)) {
+            continue;
+        }
+        if (trim(wp_strip_all_tags((string) $page->post_content)) !== '') {
+            continue;
+        }
+        wp_delete_post((int) $page->ID, true);
+        $deleted++;
+    }
+    return $deleted;
+}
+
+add_action('admin_post_lpseo_cleanup_parents', function () {
+    if (!current_user_can('edit_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    check_admin_referer('lpseo_cleanup_parents');
+    $deleted = lpseo_cleanup_orphan_parents();
+    set_transient('lpseo_cleanup_notice_' . get_current_user_id(), $deleted . ' halaman induk duplikat dihapus.', 120);
+    wp_safe_redirect(admin_url('admin.php?page=lpseo-dashboard'));
+    exit;
+});
 
 function lpseo_stat_card($label, $value) {
     echo '<div class="lpseo-stat-card"><span class="lpseo-stat-value">' . (int) $value . '</span><span class="lpseo-stat-label">' . $label . '</span></div>';
@@ -245,7 +316,7 @@ function lpseo_list_pages() {
             (lpseo_can_generate_support($page->ID) ? '<span class="lpseo-badge lpseo-badge-ok">' . esc_html('Memenuhi syarat') . '</span>' : '<span class="lpseo-badge lpseo-badge-locked">' . esc_html('Terkunci') . '</span>') . '</td>';
         $lpseo_rev = lpseo_editor_revision($page);
         echo '<td><a class="button button-small" href="' . esc_url(get_edit_post_link($page->ID, 'raw')) . '">' . esc_html('Buka') . '</a> ';
-        if (in_array($page->post_status, ['draft', 'pending'], true) && ($brief['offer'] ?? '') !== '') {
+        if (($brief['offer'] ?? '') !== '') {
             echo '<a class="button button-small button-primary" href="' . esc_url(lpseo_action_url($page, 'generate', $lpseo_rev)) . '">' . esc_html('Generate LP') . '</a> ';
         }
         if (!empty($brief['keyword'])) {
@@ -456,7 +527,7 @@ function lpseo_review_panel($post, array $brief) {
     echo '<p class="lpseo-hint">' . esc_html('Preview dan edit isi halaman sebelum menyetujui. Generate AI mengganti isi draft yang tersimpan; approval tidak akan otomatis bertahan.') . '</p>';
 
     echo '<p class="lpseo-hint">' . esc_html('Anda hanya mengisi data (keyword, kota, brand, penawaran, fakta, CTA, harga). Klik Generate LP — AI yang menyusun dan menulis copy tiap bagian.') . '</p>';
-    if (in_array($post->post_status, ['draft', 'pending'], true) && ($brief['offer'] ?? '') !== '') {
+    if (($brief['offer'] ?? '') !== '') {
         lpseo_action_link($post, 'generate', 'Generate LP (AI menulis copy)', lpseo_editor_revision($post));
     } else {
         echo '<p class="lpseo-hint">' . esc_html('Simpan keyword, brand, dan brief penawaran dulu untuk mengaktifkan Generate LP.') . '</p>';
@@ -591,6 +662,8 @@ function lpseo_ensure_parent_page($path, $parent_id = 0) {
         if (is_wp_error($new_id)) {
             return 0;
         }
+        // Mark structural parent pages so they are never listed/edited as LPs.
+        update_post_meta((int) $new_id, '_lpseo_parent_page', 1);
         $id = (int) $new_id;
     }
     return $id;
@@ -611,6 +684,8 @@ function lpseo_apply_url_structure($post_id, array $brief) {
     if ($slug === '' && !empty($brief['market']) && is_string($brief['market'])) {
         $slug = sanitize_title($brief['market']);
     }
+    // Guard the whole operation: wp_insert_post/wp_update_post fire save_post_page.
+    $GLOBALS['lpseo_applying_url'] = true;
     $update = [];
     if ($parent_path !== '') {
         $parent_id = lpseo_ensure_parent_page($parent_path);
@@ -621,16 +696,14 @@ function lpseo_apply_url_structure($post_id, array $brief) {
     if ($slug !== '') {
         $update['post_name'] = sanitize_title($slug);
     }
-    if (!$update) {
-        return;
+    if ($update) {
+        wp_update_post(wp_slash(array_merge(['ID' => $post_id], $update)));
     }
-    $GLOBALS['lpseo_applying_url'] = true;
-    wp_update_post(wp_slash(array_merge(['ID' => $post_id], $update)));
     unset($GLOBALS['lpseo_applying_url']);
 }
 
 add_action('save_post_page', function ($post_id) {
-    if (!empty($GLOBALS['lpseo_applying_url'])) {
+    if (!empty($GLOBALS['lpseo_applying_url']) || get_post_meta($post_id, '_lpseo_parent_page', true)) {
         return;
     }
     if (!isset($_POST['lpseo_nonce'], $_POST['lpseo_brief']) ||
@@ -693,8 +766,8 @@ add_action('save_post_page', function ($post_id) {
 add_action('admin_post_lpseo_generate', function () {
     $post = lpseo_action_page('generate');
     $revision = lpseo_editor_revision($post);
-    if (!hash_equals($revision, lpseo_action_revision()) || !in_array($post->post_status, ['draft', 'pending'], true)) {
-        lpseo_return_to_editor($post, 'Versi draft berubah. Buka ulang editor untuk generate.');
+    if (!hash_equals($revision, lpseo_action_revision()) || !in_array($post->post_status, ['draft', 'pending', 'publish'], true)) {
+        lpseo_return_to_editor($post, 'Versi halaman berubah. Buka ulang editor untuk generate.');
     }
     $brief = get_post_meta($post->ID, '_lpseo_brief', true);
     $brief = is_array($brief) ? $brief : [];
@@ -706,6 +779,8 @@ add_action('admin_post_lpseo_generate', function () {
     if (is_wp_error($content)) {
         lpseo_return_to_editor($post, $content->get_error_message());
     }
+    $source = isset($GLOBALS['lpseo_last_generation_source']) ? $GLOBALS['lpseo_last_generation_source'] : 'ai';
+    update_post_meta($post->ID, '_lpseo_generation_source', $source);
     $fresh = get_post($post->ID);
     if (!$fresh || !hash_equals($revision, lpseo_editor_revision($fresh))) {
         lpseo_return_to_editor($post, 'Draft berubah saat AI bekerja. Perubahan draft dipertahankan.');
@@ -722,7 +797,9 @@ add_action('admin_post_lpseo_generate', function () {
         }
     }
     delete_post_meta($post->ID, '_lpseo_approval');
-    lpseo_return_to_editor($post, 'Draft AI tersimpan. Buka Preview dan periksa kontennya.');
+    lpseo_return_to_editor($post, $source === 'local'
+        ? 'Draft tersimpan dari data brief (provider AI belum aktif). Isi pengaturan provider lalu Generate LP ulang untuk copy AI.'
+        : 'Draft AI tersimpan. Buka Preview dan periksa kontennya.');
 });
 
 add_action('admin_post_lpseo_approve', function () {

@@ -239,3 +239,22 @@ expect(is_array($valid_topics) && count($valid_topics) === 2, 'AI topics validat
 expect(is_wp_error(lpseo_topics_validate(['topics' => [['funnel' => 'x', 'title' => 'A', 'keyword' => 'b']]])), 'Invalid funnel rejected');
 echo "v0.4.2 price cards/topics OK\n";
 
+/* v0.4.3: local generation + filled suggestions + duplicate-parent safety. */
+$local = lpseo_generate_page([
+    'type' => 'service', 'framework' => 'aida', 'language' => 'id-ID', 'provider' => 'gemini',
+    'keyword' => 'Jasa Pembuatan Website Solo', 'market' => 'Surakarta',
+    'offer' => 'Buat website usaha lokal', 'brand' => 'Marzuki Studio',
+    'category_facts' => ['coverage' => 'Surakarta', 'process' => 'Diskusi, desain, terbit'],
+], []);
+expect(is_string($local) && strpos($local, 'id="lpseo-hero"') !== false && strpos($local, 'Buat website usaha lokal') !== false, 'Local LP draft has content');
+expect(isset($GLOBALS['lpseo_last_generation_source']) && $GLOBALS['lpseo_last_generation_source'] === 'local', 'Local generation marked');
+$sug2 = lpseo_suggest_fallback([
+    'type' => 'service', 'framework' => 'aida', 'language' => 'id-ID',
+    'keyword' => 'Jasa Pembuatan Website Solo', 'market' => 'Surakarta', 'offer' => 'Buat website usaha lokal',
+], [], 'Jasa Pembuatan Website Solo');
+expect($sug2['category_fields']['service_scope'] ?? $sug2['category_fields']['scope'] ?? '' !== '', 'Fallback fills scope');
+expect(isset($sug2['category_fields']['coverage']) && $sug2['category_fields']['coverage'] !== '', 'Fallback fills coverage');
+expect(isset($sug2['category_fields']['process']) && $sug2['category_fields']['process'] !== '', 'Fallback fills process');
+expect(isset($sug2['category_fields']['pricing']) && $sug2['category_fields']['pricing'] !== '', 'Fallback fills pricing');
+echo "v0.4.3 local generation/filled form OK\n";
+

@@ -91,6 +91,9 @@ if (!$lpseo_seo_plugin) {
     <div>
       <p class="lpseo-eyebrow"><?php echo esc_html($lpseo_market !== '' ? $lpseo_market : ($lpseo_english ? 'Local service' : 'Layanan lokal')); ?></p>
       <h1><?php the_title(); ?></h1>
+      <p class="lpseo-lead-outcome"><?php echo esc_html($lpseo_english
+          ? 'A clear offer for buyers who want to understand the scope, the process, and the next step before asking for a quote.'
+          : 'Penawaran yang jelas untuk pembaca yang ingin memahami lingkup, proses, dan langkah berikutnya sebelum meminta penawaran.'); ?></p>
       <p class="lpseo-lead-desc"><?php echo esc_html($lpseo_offer !== '' ? $lpseo_offer : $lpseo_str($lpseo_brief['keyword'] ?? '')); ?></p>
       <?php if ($lpseo_type === 'amazon') : ?>
         <p class="lpseo-disclosure"><?php echo esc_html($lpseo_english ? 'As an Amazon Associate I earn from qualifying purchases.' : 'Sebagai Amazon Associate, saya memperoleh komisi dari pembelian yang memenuhi syarat.'); ?></p>
@@ -101,9 +104,14 @@ if (!$lpseo_seo_plugin) {
         <?php if ($lpseo_cta !== '') : ?><span><?php echo $lpseo_icon_chat; ?><?php echo esc_html($lpseo_english ? 'Easy quote request' : 'Mudah minta penawaran'); ?></span><?php endif; ?>
       </div>
       <?php if ($lpseo_cta !== '') : ?>
-        <a class="lpseo-cta" aria-label="<?php echo esc_attr($lpseo_english ? 'Request a quote — main call to action' : 'Minta penawaran — ajakan utama'); ?>" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>>
-          <?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?> <?php echo $lpseo_icon_arrow; ?>
-        </a>
+        <div class="lpseo-hero-actions">
+          <a class="lpseo-cta" aria-label="<?php echo esc_attr($lpseo_english ? 'Request a quote — main call to action' : 'Minta penawaran — ajakan utama'); ?>" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>>
+            <?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?> <?php echo $lpseo_icon_arrow; ?>
+          </a>
+          <?php if (strpos($lpseo_content, 'id="lpseo-pricing"') !== false) : ?>
+            <a class="lpseo-cta lpseo-btn-ghost" href="#lpseo-pricing"><?php echo esc_html($lpseo_english ? 'See the offer' : 'Lihat penawaran'); ?></a>
+          <?php endif; ?>
+        </div>
       <?php endif; ?>
     </div>
     <?php if (has_post_thumbnail()) { echo wp_kses_post(get_the_post_thumbnail(get_the_ID(), 'large', ['class' => 'lpseo-cover', 'alt' => $lpseo_cover_alt])); } ?>

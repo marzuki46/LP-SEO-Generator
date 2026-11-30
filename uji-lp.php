@@ -39,14 +39,17 @@ function wp_safe_remote_post($url, $request) {
     $payload = json_decode($request['body'], true);
     $gemini = isset($payload['contents']);
     $prompt = $gemini ? $payload['contents'][0]['parts'][0]['text'] : $payload['messages'][0]['content'];
-    // Expansion prompts include an inline schema example before the JSON context.
-    $marker = strpos($prompt, 'CONTEXT_JSON=');
-    $json_part = $marker !== false ? substr($prompt, $marker + strlen('CONTEXT_JSON=')) : substr($prompt, strpos($prompt, '{'));
+    // Prompts include an inline schema example before the JSON context.
+    $brief_marker = strpos($prompt, 'BRIEF_JSON=');
+    $expand_marker = strpos($prompt, 'CONTEXT_JSON=');
+    $marker = $brief_marker !== false ? $brief_marker : $expand_marker;
+    $marker_name = $brief_marker !== false ? 'BRIEF_JSON=' : 'CONTEXT_JSON=';
+    $json_part = $marker !== false ? substr($prompt, $marker + strlen($marker_name)) : substr($prompt, strpos($prompt, '{'));
     $context = json_decode($json_part, true);
     if (!is_array($context)) {
         $context = ['section_instructions' => ['hero' => 'hero', 'contact' => 'contact']];
     }
-    if ($marker !== false) {
+    if ($expand_marker !== false) {
         $GLOBALS['expand_context'] = $context; // keep main generation context intact
     } else {
         $GLOBALS['context'] = $context;
@@ -87,7 +90,10 @@ foreach ($expected as $type => $module) {
             $provider = $language === 'id-ID' ? 'gemini' : 'router';
             $brief = $base + compact('type', 'framework', 'language', 'provider');
             $result = lpseo_generate_page($brief, $settings);
-            expect(is_string($result) && strpos($result, 'id="lpseo-' . $module . '"') !== false, "Module: $type/$framework/$language");
+            if (!(is_string($result) && strpos($result, 'id="lpseo-' . $module . '"') !== false)) {
+                preg_match_all('/id="lpseo-([^"]+)"/', is_string($result) ? $result : '', $foundIds);
+                throw new RuntimeException("Module: $type/$framework/$language found=" . implode(',', $foundIds[1]) . ' result=' . substr(is_string($result) ? $result : '', 0, 200));
+            }
             expect(strpos($result, '<script>') === false, 'AI HTML escaped');
             expect((strpos($result, 'id="lpseo-problem"') !== false) === ($framework === 'pas'), 'PAS modules');
             expect((strpos($result, 'id="lpseo-advantages"') !== false) === ($framework === 'fab'), 'FAB modules');

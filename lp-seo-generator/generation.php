@@ -14,6 +14,14 @@ function lpseo_document_word_count(array $document) {
             continue;
         }
         $text .= ' ' . implode(' ', $entry['paragraphs']);
+        if (isset($entry['bullets']) && is_array($entry['bullets'])) { $text .= ' ' . implode(' ', $entry['bullets']); }
+        if (isset($entry['items']) && is_array($entry['items'])) {
+            foreach ($entry['items'] as $item) {
+                if (!is_array($item)) { continue; }
+                $text .= ' ' . ($item['title'] ?? '') . ' ' . ($item['description'] ?? '');
+                if (isset($item['bullets']) && is_array($item['bullets'])) { $text .= ' ' . implode(' ', $item['bullets']); }
+            }
+        }
     }
     return str_word_count(strip_tags($text));
 }
@@ -58,7 +66,11 @@ function lpseo_local_extend_document(array $document, array $brief, $language) {
                 continue;
             }
             $line = $bank[($round + count($document[$section]['paragraphs'])) % count($bank)];
-            $document[$section]['paragraphs'][] = $line;
+            if (isset($document[$section]['bullets']) && is_array($document[$section]['bullets'])) {
+                $document[$section]['bullets'][] = $line;
+            } else {
+                $document[$section]['paragraphs'][] = $line;
+            }
             if (lpseo_document_word_count($document) >= LPSEO_MIN_WORDS + 40) {
                 break 2;
             }
@@ -80,9 +92,11 @@ function lpseo_expand_document_ai(array $document, array $config, array $brief, 
         'minimum_words' => LPSEO_MIN_WORDS,
         'current_document' => $document,
     ];
-    $prompt = 'Rewrite and expand the supplied landing-page document so the total word count of all paragraph text is at least ' .
+    $prompt = 'Rewrite and expand the supplied landing-page document so the total word count of paragraphs+bullets+items is at least ' .
         LPSEO_MIN_WORDS . ' words (target ' . (LPSEO_MIN_WORDS + 150) . '). Keep every requested section key and return only a JSON object ' .
-        'with the same structure: {section:{heading,paragraphs[]}}. Use the supplied semantic keywords and entities naturally, ' .
+        'with the same structure: {section:{heading,paragraphs[],bullets[],items[{title,description,bullets[]}]}}. ' .
+        'Write a sales-oriented LANDING PAGE, not an essay: short paragraphs, scannable benefit bullets, offer cards. ' .
+        'Use the supplied semantic keywords and entities naturally, ' .
         'at least once each across the whole page. Write useful, specific, human copy for a local customer. ' .
         'Do not invent prices, testimonials, certifications, addresses, contact details, or results. ' .
         'Keep the requested language. Plain text only. CONTEXT_JSON=' . wp_json_encode($context);
@@ -295,17 +309,51 @@ function lpseo_schema_validate($document, array $sections) {
         if (!is_string($heading) || trim($heading) === '') {
             return new WP_Error('format', 'Judul bagian ' . $section . ' tidak valid.');
         }
-        if (!is_array($paragraphs) || !$paragraphs) {
+        if ($paragraphs !== null && !is_array($paragraphs)) {
             return new WP_Error('format', 'Isi bagian ' . $section . ' tidak valid.');
         }
         $body = [];
-        foreach ($paragraphs as $paragraph) {
+        foreach ((is_array($paragraphs) ? $paragraphs : []) as $paragraph) {
             if (!is_string($paragraph) || trim($paragraph) === '') {
                 return new WP_Error('format', 'Isi bagian ' . $section . ' tidak valid.');
             }
             $body[] = trim($paragraph);
         }
-        $clean[$section] = ['heading' => trim($heading), 'paragraphs' => $body];
+        $bullets = [];
+        if (isset($entry['bullets'])) {
+            if (!is_array($entry['bullets'])) {
+                return new WP_Error('format', 'Daftar poin bagian ' . $section . ' tidak valid.');
+            }
+            foreach ($entry['bullets'] as $bullet) {
+                if (!is_string($bullet) || trim($bullet) === '') {
+                    return new WP_Error('format', 'Poin bagian ' . $section . ' tidak valid.');
+                }
+                $bullets[] = trim($bullet);
+            }
+        }
+        $items = [];
+        if (isset($entry['items'])) {
+            if (!is_array($entry['items'])) {
+                return new WP_Error('format', 'Kartu bagian ' . $section . ' tidak valid.');
+            }
+            foreach ($entry['items'] as $item) {
+                if (!is_array($item) || !isset($item['title']) || !is_string($item['title']) || trim($item['title']) === '') {
+                    return new WP_Error('format', 'Judul kartu bagian ' . $section . ' tidak valid.');
+                }
+                $card = ['title' => trim($item['title']), 'description' => '', 'bullets' => []];
+                if (isset($item['description']) && is_string($item['description'])) {
+                    $card['description'] = trim($item['description']);
+                }
+                foreach ((isset($item['bullets']) && is_array($item['bullets']) ? $item['bullets'] : []) as $bullet) {
+                    if (is_string($bullet) && trim($bullet) !== '') { $card['bullets'][] = trim($bullet); }
+                }
+                $items[] = $card;
+            }
+        }
+        if (!$body && !$bullets && !$items) {
+            return new WP_Error('format', 'Bagian ' . $section . ' kosong.');
+        }
+        $clean[$section] = ['heading' => trim($heading), 'paragraphs' => $body, 'bullets' => $bullets, 'items' => $items];
     }
     return $clean;
 }
@@ -316,9 +364,32 @@ function lpseo_render_sections(array $validated, array $sections) {
     foreach ($sections as $section) {
         $heading = $validated[$section]['heading'];
         $paragraphs = $validated[$section]['paragraphs'];
-        $html .= '<section class="lpseo-section" id="lpseo-' . esc_attr($section) . '"><h2>' . esc_html($heading) . '</h2>';
+        $html .= '<section class="lpseo-section lpseo-section-' . esc_attr($section) . '" id="lpseo-' . esc_attr($section) . '"><h2>' . esc_html($heading) . '</h2>';
         foreach ($paragraphs as $paragraph) {
             $html .= '<p>' . esc_html($paragraph) . '</p>';
+        }
+        $bullets = isset($validated[$section]['bullets']) && is_array($validated[$section]['bullets']) ? $validated[$section]['bullets'] : [];
+        if ($bullets) {
+            $html .= '<ul class="lpseo-bullets">';
+            foreach ($bullets as $bullet) {
+                $html .= '<li>' . esc_html($bullet) . '</li>';
+            }
+            $html .= '</ul>';
+        }
+        $items = isset($validated[$section]['items']) && is_array($validated[$section]['items']) ? $validated[$section]['items'] : [];
+        if ($items) {
+            $html .= '<div class="lpseo-offer-cards">';
+            foreach ($items as $item) {
+                $html .= '<article class="lpseo-offer-card"><h3>' . esc_html($item['title']) . '</h3>';
+                if (!empty($item['description'])) { $html .= '<p>' . esc_html($item['description']) . '</p>'; }
+                if (!empty($item['bullets'])) {
+                    $html .= '<ul>';
+                    foreach ($item['bullets'] as $bullet) { $html .= '<li>' . esc_html($bullet) . '</li>'; }
+                    $html .= '</ul>';
+                }
+                $html .= '</article>';
+            }
+            $html .= '</div>';
         }
         $html .= "</section>\n";
     }
@@ -590,7 +661,34 @@ function lpseo_generate_local_document(array $brief, array $plan, array $facts, 
                 $paragraphs[] = $id ? 'Detail mengikuti brief yang tersedia.' : 'Details follow the supplied brief.';
             }
         }
-        $doc[$section] = ['heading' => $heading, 'paragraphs' => array_values(array_filter($paragraphs, static function ($p) { return $p !== ''; }))];
+        $bullets = [];
+        $items = [];
+        if ($section === 'hero' || $section === 'service' || $section === 'deliverables' || $section === 'benefits' || $section === 'advantages') {
+            $bullets = array_values(array_filter([
+                $offer !== '' ? $offer : $keyword,
+                $market !== '' ? ($id ? 'Area layanan: ' . $market : 'Service area: ' . $market) : '',
+                $id ? 'Lingkup dan proses dijelaskan di halaman ini.' : 'Scope and process are explained on this page.',
+                $id ? 'Penawaran disesuaikan dengan kebutuhan Anda.' : 'Quotes are tailored to your needs.',
+            ]));
+        } elseif ($section === 'process') {
+            $steps = $id
+                ? ['Diskusi kebutuhan dan target', 'Susun struktur dan ruang lingkup', 'Produksi konten dan desain', 'Review serta revisi', 'Serahkan hasil dan langkah berikutnya']
+                : ['Discuss needs and targets', 'Define structure and scope', 'Produce content and design', 'Review and revise', 'Deliver the result and next steps'];
+            $bullets = $steps;
+        } elseif ($section === 'pricing' && $prices) {
+            foreach ($prices as $card) {
+                $items[] = [
+                    'title' => $card['title'] !== '' ? $card['title'] : 'Paket',
+                    'description' => $card['description'] !== '' ? $card['description'] : ($card['price'] !== '' ? $card['price'] : ''),
+                    'bullets' => $card['features'] !== '' ? array_filter(preg_split('/\R/u', $card['features']) ?: []) : [],
+                ];
+            }
+        }
+        $doc[$section] = [
+            'heading' => $heading,
+            'paragraphs' => array_values(array_filter($paragraphs, static function ($p) { return $p !== ''; })),
+            'bullets' => $bullets, 'items' => $items,
+        ];
     }
     return $doc;
 }
@@ -661,15 +759,19 @@ function lpseo_generate_page(array $brief, array $settings) {
             ? $brief['entities'] : $seo_terms['entities'],
         'date' => wp_date('Y-m-d'),
     ];
-    $prompt = 'Write a complete, compelling, long-form landing page for the supplied brief. Return only a JSON object with ' .
-        'each requested section key mapped to an object containing heading (string) and paragraphs (array of strings). ' .
-        'The total word count across all paragraphs must be at least ' . LPSEO_MIN_WORDS . ' words; target ' . (LPSEO_MIN_WORDS + 150) . '. ' .
+    $prompt = 'Write a conversion-focused LONG-FORM LANDING PAGE — NOT a blog article — for the supplied brief. ' .
+        'Return only a JSON object; each requested section key maps to an object with: heading (string), ' .
+        'paragraphs (array of short 1-2 sentence strings), bullets (array of scannable benefit/feature lines), ' .
+        'and optionally items (array of offer cards: {title, description, bullets[]}). ' .
+        'Think like a sales page for a serious buyer: outcome first, then what they get, why it is credible, process, proof, ' .
+        'objection-handling FAQ, quote request. Use bold benefit-led headings, short paragraphs, many bullets/cards. ' .
+        'Never write long essay paragraphs. Total word count across paragraphs+bullets+items must be at least ' . LPSEO_MIN_WORDS . ' words; target ' . (LPSEO_MIN_WORDS + 150) . '. ' .
         'Use the requested framework, language, natural semantic variations, semantic_keywords and entities. ' .
         'Include the target keyword in the opening paragraph and in one heading. Use at least three distinct FAQ questions and answers. ' .
         'Write locally relevant copy only where the supplied facts support it. Never invent prices, testimonials, certifications, addresses, ' .
         'contact details, Amazon products, or results. Omit unsupported specifics and use a quote request ' .
         'when prices are unavailable. If price_cards are supplied, write the pricing section around exactly those ' .
-        'packages; never change or add a price. Use plain text in all fields. ' . wp_json_encode($context);
+        'packages; never change or add a price. Use plain text in all fields. BRIEF_JSON=' . wp_json_encode($context);
 
     $answer = lpseo_ai_request($config, $prompt);
     if (is_wp_error($answer)) {

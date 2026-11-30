@@ -127,6 +127,14 @@
                     .then(function (res) {
                         if (!res || !res.success || !res.data) { return; }
                         applyIntel(res.data);
+                        var warning = document.querySelector('.lpseo-duplicate-warning');
+                        if (warning) {
+                            var dup = res.data.duplicate;
+                            warning.textContent = (dup && dup.id)
+                                ? ((dup.type === 'keyword' ? 'Keyword dan kota ini sudah dipakai: ' : 'URL lokasi ini sudah dipakai: ') +
+                                    dup.title + ' (#' + dup.id + '). Pilih keyword/kota lain atau edit LP tersebut.')
+                                : '';
+                        }
                         setStatus(i18n.intel || 'Keyword, entitas, dan outline otomatis siap.');
                     })
                     .catch(function () { /* non-blocking: the Generate button still works */ });

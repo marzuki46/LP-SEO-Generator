@@ -1517,6 +1517,10 @@ add_action('wp_ajax_lpseo_keyword_intel', function () {
     if (!$intel) {
         wp_send_json_error(['message' => 'Keyword tidak valid.'], 400);
     }
+    $parent_path = lpseo_derive_parent_path($brief['keyword'], $brief['market'], $brief['type']);
+    $duplicate = lpseo_find_duplicate_lp(
+        $brief['keyword'], $brief['market'], $parent_path, sanitize_title($brief['market']));
+    $intel['duplicate'] = $duplicate ?: null;
     wp_send_json_success($intel);
 });
 

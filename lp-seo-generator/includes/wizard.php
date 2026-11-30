@@ -95,6 +95,45 @@ function lpseo_wizard_redirect($step, $lp_id = 0, $message = '') {
     exit;
 }
 
+/**
+ * Refuse a second LP that occupies the same keyword/URL slot.
+ * Returns ['type'=>..., 'id'=>..., 'title'=>...] or an empty array.
+ */
+function lpseo_find_duplicate_lp($keyword, $market, $parent_path = '', $slug = '', $exclude_id = 0) {
+    $normalize = static function ($value) {
+        $value = strtolower(trim((string) $value));
+        $value = preg_replace('/\s+/', ' ', $value);
+        return trim((string) $value);
+    };
+    $keyword = $normalize($keyword);
+    $market = $normalize($market);
+    $parent_path = trim((string) $parent_path, '/');
+    $slug = $normalize($slug);
+    if ($keyword === '' && $market === '' && $slug === '') { return []; }
+    if (!function_exists('lpseo_managed_pages')) { return []; }
+
+    foreach (lpseo_managed_pages() as $page) {
+        $id = (int) $page->ID;
+        if ($id === (int) $exclude_id) { continue; }
+        $brief = get_post_meta($id, '_lpseo_brief', true);
+        $brief = is_array($brief) ? $brief : [];
+        $other_keyword = $normalize($brief['keyword'] ?? '');
+        $other_market = $normalize($brief['market'] ?? '');
+        $other_parent = trim((string) ($brief['parent_path'] ?? ''), '/');
+        $other_slug = $normalize($page->post_name ?: ($brief['slug'] ?? ''));
+
+        if ($keyword !== '' && $other_keyword === $keyword && ($market === '' || $other_market === $market)) {
+            return ['type' => 'keyword', 'id' => $id, 'title' => (string) $page->post_title];
+        }
+        if ($slug !== '' && $other_slug === $slug &&
+            ($market === '' || $other_market === $market) &&
+            ($parent_path === '' || $other_parent === '' || $other_parent === $parent_path)) {
+            return ['type' => 'url', 'id' => $id, 'title' => (string) $page->post_title];
+        }
+    }
+    return [];
+}
+
 function lpseo_wizard_lp() {
     $lp_id = isset($_REQUEST['lp_post_id']) && is_scalar($_REQUEST['lp_post_id']) ? absint($_REQUEST['lp_post_id']) : 0;
     if (!$lp_id) {
@@ -118,14 +157,6 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
     }
     check_admin_referer(lpseo_wizard_nonce(1));
-    $post = wp_insert_post(wp_slash([
-        'post_type' => 'page', 'post_status' => 'draft',
-        'post_title' => isset($_POST['keyword']) && is_string($_POST['keyword']) && trim($_POST['keyword']) !== ''
-            ? sanitize_text_field($_POST['keyword']) : 'Landing Page Baru',
-    ]), true);
-    if (is_wp_error($post)) {
-        lpseo_wizard_redirect(1, 0, 'Gagal membuat halaman.');
-    }
     $type = isset($_POST['type']) && in_array($_POST['type'], ['service', 'digital', 'physical', 'amazon'], true) ? $_POST['type'] : 'service';
     $wizard_settings = lpseo_settings();
     $provider = 'gemini';
@@ -146,6 +177,27 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         if (end($parts) === $market_slug) { array_pop($parts); }
         $posted_parent = implode('/', $parts);
     }
+    $parent_path = $posted_parent !== ''
+        ? $posted_parent : lpseo_derive_parent_path($keyword_value, $market_value, $type);
+    $slug_value = isset($_POST['slug']) && trim((string) $_POST['slug']) !== ''
+        ? sanitize_title($_POST['slug']) : sanitize_title($market_value);
+
+    $duplicate = lpseo_find_duplicate_lp($keyword_value, $market_value, $parent_path, $slug_value);
+    if ($duplicate) {
+        $message = $duplicate['type'] === 'keyword'
+            ? 'LP dengan keyword dan kota yang sama sudah ada: ' . $duplicate['title'] . ' (ID ' . $duplicate['id'] . '). Edit LP tersebut atau gunakan keyword lain.'
+            : 'URL / keyword lokasi ini sudah dipakai LP lain: ' . $duplicate['title'] . ' (ID ' . $duplicate['id'] . '). Tidak membuat duplikat dengan akhiran -2.';
+        lpseo_wizard_redirect(1, 0, $message);
+    }
+
+    $post = wp_insert_post(wp_slash([
+        'post_type' => 'page', 'post_status' => 'draft',
+        'post_title' => $keyword_value !== '' ? $keyword_value : 'Landing Page Baru',
+    ]), true);
+    if (is_wp_error($post)) {
+        lpseo_wizard_redirect(1, 0, 'Gagal membuat halaman.');
+    }
+
     $brief = [
         'keyword' => $keyword_value,
         'market' => $market_value,
@@ -162,12 +214,8 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         'whatsapp_number' => sanitize_text_field($_POST['whatsapp_number'] ?? ''),
         'brand_link' => 'landing', 'cta' => '',
         'pricing_count' => isset($_POST['pricing_count']) ? sanitize_text_field($_POST['pricing_count']) : '0',
-        'parent_path' => $posted_parent !== ''
-            ? $posted_parent
-            : lpseo_derive_parent_path($keyword_value, $market_value, $type),
-        'slug' => isset($_POST['slug']) && trim((string) $_POST['slug']) !== ''
-            ? sanitize_title($_POST['slug'])
-            : sanitize_title($market_value),
+        'parent_path' => $parent_path,
+        'slug' => $slug_value,
     ];
     // Always have keyword intelligence before outlining/writing copy, even if JS is unavailable.
     $intel = lpseo_keyword_intel([
@@ -391,6 +439,7 @@ function lpseo_wizard_page() {
             echo '<input type="hidden" name="' . esc_attr($intel_field) . '" value="">';
         }
         echo '<p class="lpseo-hint lpseo-intel-hint">Semantic keyword, entitas, dan outline dibuat otomatis dari keyword, lalu AI menyempurnakan konten LP dan artikel.</p>';
+        echo '<p class="lpseo-duplicate-warning" role="alert" aria-live="polite"></p>';
         echo '<p><label>Kota <input type="text" name="market" class="regular-text" required placeholder="Solo"></label></p>';
         echo '<p><label>Jenis <select name="type"><option value="service">Jasa</option><option value="digital">Produk digital</option><option value="physical">Produk fisik</option><option value="amazon">Amazon</option></select></label></p>';
         echo '<p><label>Nomor WhatsApp (opsional) <input type="text" name="whatsapp_number" class="regular-text" placeholder="08123456789"></label></p>';

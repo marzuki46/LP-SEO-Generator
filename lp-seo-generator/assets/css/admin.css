@@ -110,3 +110,4 @@
 .lpseo-inquiry-detail-side{background:linear-gradient(180deg,#fbfcfe,#f6f7f9)}
 .lpseo-inquiry-detail-side dl{background:#fff;border:1px solid #e5e7ea;border-radius:12px;padding:14px;margin-bottom:12px}
 .lpseo-intel-hint{background:#f0f6fc;border:1px solid #c5d9ed;border-radius:9px;padding:10px 14px;color:#1d4f7c}
+.lpseo-duplicate-warning{display:none;color:#8a1f1f;background:#fff5f5;border:1px solid #f0b4b4;border-left:4px solid #b42323;border-radius:10px;padding:10px 14px;font-weight:700}.lpseo-duplicate-warning:not(:empty){display:block}

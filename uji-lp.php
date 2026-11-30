@@ -413,3 +413,16 @@ $gate = LPSEO\Generation\QualityGate::check(['faq' => ['items' => array_fill(0, 
 expect(is_array($gate) && isset($gate['ok']), 'Quality gate available');
 echo "OOP services + LP analysis fixes OK\n";
 
+/* v0.5.1: duplicate LP must be refused with a clear reason. */
+$GLOBALS['posts_override'] = [(object) ['ID' => 7, 'post_name' => 'solo', 'post_title' => 'jasa website solo']];
+$GLOBALS['meta']['_lpseo_brief'] = [
+    'keyword' => 'jasa website solo', 'market' => 'Solo', 'parent_path' => 'jasa/website', 'slug' => 'solo',
+];
+$dup_keyword = lpseo_find_duplicate_lp('JASA WEBSITE SOLO', 'solo', 'jasa/website', 'solo');
+expect(is_array($dup_keyword) && $dup_keyword['type'] === 'keyword' && $dup_keyword['id'] === 7, 'Duplicate keyword detected');
+$dup_url = lpseo_find_duplicate_lp('jasa seo solo', 'Solo', 'jasa/website', 'solo');
+expect(is_array($dup_url) && $dup_url['type'] === 'url', 'Duplicate URL slot detected');
+expect(lpseo_find_duplicate_lp('jasa seo surabaya', 'Surabaya', 'jasa/seo', 'surabaya') === [], 'Different city allowed');
+$GLOBALS['posts_override'] = [];
+echo "Duplicate LP guard OK\n";
+

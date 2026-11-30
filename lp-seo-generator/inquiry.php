@@ -536,7 +536,9 @@ function lpseo_inquiry_list_page() {
         echo '<td><a href="' . esc_url($detail_url) . '"><strong>' . esc_html($name) . '</strong></a><br><small>' .
             esc_html(mb_substr($message, 0, 90)) . '</small></td>';
         echo '<td>' . esc_html($email) . ($phone !== '' ? '<br>' . esc_html($phone) : '') . '</td>';
-        echo '<td>' . esc_html($status) . '</td>';
+        $status_labels = ['new' => 'Baru', 'read' => 'Dibaca', 'replied' => 'Dibalas'];
+        echo '<td><span class="lpseo-inquiry-status lpseo-inquiry-status-' . esc_attr($status) . '">' .
+            esc_html($status_labels[$status] ?? $status) . '</span></td>';
         echo '<td><a class="button button-small button-primary" href="' . esc_url($detail_url) . '">' . esc_html('Baca') . '</a> ';
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline">';
         echo '<input type="hidden" name="action" value="lpseo_inquiry_status">';
@@ -593,7 +595,8 @@ function lpseo_inquiry_detail_page() {
     echo '<div class="lpseo-inquiry-detail-main">';
     echo '<h2>' . esc_html($meta['name']) . '</h2>';
     echo '<p class="lpseo-inquiry-detail-meta">' . esc_html(get_the_time('Y-m-d H:i', $item)) . ' · ' .
-        esc_html($status_labels[$meta['status']] ?? $meta['status']) . ' · ' .
+        '<span class="lpseo-inquiry-status lpseo-inquiry-status-' . esc_attr($meta['status']) . '">' .
+        esc_html($status_labels[$meta['status']] ?? $meta['status']) . '</span> · ' .
         esc_html($english ? 'Language' : 'Bahasa') . ': ' . esc_html($meta['language']) . '</p>';
     echo '<h3>' . esc_html($english ? 'Message' : 'Pesan') . '</h3>';
     echo '<div class="lpseo-inquiry-message">' . nl2br(esc_html($meta['message'])) . '</div>';

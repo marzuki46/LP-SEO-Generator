@@ -1,9 +1,9 @@
 {
-  "version": "0.4.28",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.28/lp-seo-generator-0.4.28.zip",
+  "version": "0.4.29",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.29/lp-seo-generator-0.4.29.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Halaman Inquiry bisa dibaca satu per satu (detail lengkap, auto-tandai dibaca, balas email, ubah status, hapus aman).</li><li>Form inquiry bilingual ID/EN: bahasa mengikuti LP atau dipaksa lewat Pengaturan, dengan teks/form/pesan error yang bisa dikustomisasi per bahasa.</li><li>Filter pencarian inquiry berdasarkan nama, email, kota, pesan, atau LP.</li></ul>"
+  "changelog": "<ul><li>Pengaturan sekarang bertab per fitur (Umum, AI & Gambar, Keyword & SILO, Form Inquiry, Amazon) tanpa kehilangan nilai tab lain.</li><li>Keyword intelligence otomatis saat keyword pertama diisi: semantic keyword, entitas/area, outline LP, dan outline artikel pendukung dibuat lebih dulu, lalu AI menyempurnakan konten.</li><li>Tampilan Inquiry dan semua form diperhalus: radius modern, status badge, kartu filter/detail, dan kontras yang lebih baik.</li></ul>"
 }

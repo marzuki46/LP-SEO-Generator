@@ -130,9 +130,12 @@ function lpseo_generate_support_article($lp_id, array $brief, array $settings, a
         'market' => isset($brief['market']) && is_string($brief['market']) ? $brief['market'] : '',
         'semantic_keywords' => $terms['semantic'],
         'entities' => $terms['entities'],
+        'lp_outline' => lpseo_parse_terms($brief['lp_outline'] ?? '') ?: lpseo_keyword_intel($brief, $settings)['lp_outline'],
+        'support_outline' => lpseo_parse_terms($brief['support_outline'] ?? '') ?: lpseo_keyword_intel($brief, $settings)['support_outline'],
     ];
     $prompt = 'Write one support article for the approved landing page. Return only a JSON object with ' .
         'title, intro (string), sections (array of {heading, paragraphs[]}), conclusion (string). ' .
+        'Plan the article from the supplied support_outline and the topic keyword first, then perfect the copy. ' .
         'Use the requested language and funnel. Include every supplied semantic keyword and entity at least once ' .
         'in the article, naturally and only where factually supported. ' .
         'Do not invent prices, testimonials, certifications, addresses, ' .
@@ -245,12 +248,14 @@ function lpseo_generate_topics($lp_id, array $brief, array $settings) {
         'offer_facts' => isset($brief['offer']) && is_string($brief['offer']) ? $brief['offer'] : '',
         'semantic_keywords' => lpseo_term_sets($brief, $settings)['semantic'],
         'entities' => lpseo_term_sets($brief, $settings)['entities'],
+        'support_outline' => lpseo_parse_terms($brief['support_outline'] ?? '') ?: lpseo_keyword_intel($brief, $settings)['support_outline'],
     ];
     $prompt = 'You are planning a content SILO around this landing page. The LP target keyword is the SILO head. ' .
         'Propose 3-6 distinct support topic ideas: TOFU (informational), MOFU (comparison/evaluation), BOFU (quote/offer). ' .
         'Return only a JSON object with topics: [{funnel:"tofu|mofu|bofu", keyword, title, angle}]. ' .
         'Rules: NEVER reuse or paraphrase the LP target keyword as a topic keyword — topics must be different ' .
-        'semantic keywords in the same SILO. Use semantic variants and entities from the brief, market, offer ' .
+        'semantic keywords in the same SILO. Follow the supplied support_outline first when present, then refine it. ' .
+        'Use semantic variants and entities from the brief, market, offer ' .
         'and category facts. Each topic keyword must be unique and non-redundant. Do not invent prices, ' .
         'testimonials, certifications, addresses or results. Use the requested language; plain text only. ' . wp_json_encode($context);
     $answer = lpseo_ai_request($config, $prompt);

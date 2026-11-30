@@ -379,3 +379,14 @@ expect(strpos(lpseo_inquiry_notice('success', '', 7)[1], 'Thank you') !== false,
 $GLOBALS['option']['lpseo_settings'] = [];
 echo "Bilingual inquiry form OK\n";
 
+/* v0.4.29: keyword intelligence before outlines and full copy. */
+$intel = lpseo_keyword_intel(['keyword' => 'jasa seo solo', 'market' => '', 'type' => 'service', 'language' => 'id-ID'], []);
+expect($intel['market'] === 'Solo', 'Market detected from first keyword');
+expect(in_array('Surakarta', $intel['entity_list'], true) && in_array('Klaten', $intel['entity_list'], true), 'Geo entities generated from keyword');
+expect(strpos($intel['lp_outline'], 'Janji nilai') !== false && strpos($intel['lp_outline'], 'Pertanyaan pembeli') !== false, 'LP outline generated before copy');
+expect(strpos($intel['support_outline'], 'TOFU') !== false && strpos($intel['support_outline'], 'BOFU') !== false, 'Support outline generated before copy');
+$suggestion = lpseo_suggest_fallback(['keyword' => 'jasa seo solo', 'market' => '', 'type' => 'service', 'language' => 'id-ID'], []);
+expect(strpos($suggestion['semantic_keywords'], 'cara memilih') !== false, 'Suggestion fills semantic keywords');
+expect(strpos($suggestion['lp_outline'], 'Janji nilai') !== false, 'Suggestion fills LP outline');
+echo "Keyword intelligence + outline OK\n";
+

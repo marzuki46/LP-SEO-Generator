@@ -27,13 +27,14 @@
         }
 
         var btn = document.getElementById('lpseo-suggest');
-        if (!btn) { return; }
         var statusEl = document.querySelector('.lpseo-suggest-status');
         var cfg = window.lpseoAdmin || {};
         var i18n = cfg.i18n || {};
 
         function setStatus(msg) { if (statusEl) { statusEl.textContent = msg || ''; } }
-        function field(name) { return document.querySelector('[name="lpseo_brief[' + name + ']"]'); }
+        function field(name) {
+            return document.querySelector('[name="lpseo_brief[' + name + ']"]') || document.querySelector('[name="' + name + '"]');
+        }
 
         // Fill only empty fields; never overwrite user input.
         function setField(name, value) {
@@ -53,7 +54,7 @@
             return true;
         }
 
-        btn.addEventListener('click', function () {
+        if (btn) { btn.addEventListener('click', function () {
             btn.disabled = true;
             setStatus(i18n.working || '');
             var data = new FormData();
@@ -86,6 +87,38 @@
                 })
                 .catch(function () { setStatus(i18n.error || ''); })
                 .then(function () { btn.disabled = false; });
-        });
+        }); }
+
+        // Keyword intelligence: as soon as the first keyword is entered, derive
+        // semantic keywords, entities and outlines before full copy is written.
+        var kwEl = field('keyword');
+        var intelDone = false;
+        if (kwEl) {
+            var runIntel = function () {
+                var keyword = kwEl.value.trim();
+                if (keyword.length < 3 || intelDone) { return; }
+                var data = new FormData();
+                data.append('action', 'lpseo_keyword_intel');
+                data.append('_ajax_nonce', cfg.nonce || '');
+                data.append('keyword', keyword);
+                ['market', 'type', 'language', 'framework'].forEach(function (k) {
+                    var el = field(k);
+                    if (el) { data.append(k, el.value); }
+                });
+                fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: data })
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        if (!res || !res.success || !res.data) { return; }
+                        var d = res.data;
+                        ['market', 'semantic_keywords', 'entities', 'lp_outline', 'support_outline']
+                            .forEach(function (k) { setField(k, d[k]); });
+                        intelDone = true;
+                        setStatus(i18n.intel || 'Keyword, entitas, dan outline otomatis siap.');
+                    })
+                    .catch(function () { /* non-blocking: the Generate button still works */ });
+            };
+            kwEl.addEventListener('change', runIntel);
+            kwEl.addEventListener('blur', runIntel);
+        }
     });
 })();

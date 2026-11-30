@@ -630,6 +630,99 @@ function lpseo_term_sets(array $brief, array $settings) {
     ];
 }
 
+/**
+ * Keyword intelligence: run as soon as the first keyword is supplied.
+ * Produces target variants, semantic keywords, geo entities and an outline for
+ * the LP and its support articles, before any full copy is written.
+ */
+function lpseo_keyword_intel(array $brief, array $settings = []) {
+    $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
+    $keyword = $str($brief['keyword'] ?? '');
+    if ($keyword === '') {
+        return [];
+    }
+    $type = $str($brief['type'] ?? '') ?: 'service';
+    if (!in_array($type, ['service', 'digital', 'physical', 'amazon'], true)) { $type = 'service'; }
+    $language = ($brief['language'] ?? 'id-ID') === 'en-US' ? 'en-US' : 'id-ID';
+    $framework = $str($brief['framework'] ?? '') ?: 'aida';
+    $market = $str($brief['market'] ?? '');
+
+    $geo_labels = [
+        'solo' => 'Solo', 'surakarta' => 'Surakarta', 'karanganyar' => 'Karanganyar', 'sragen' => 'Sragen',
+        'sukoharjo' => 'Sukoharjo', 'wonogiri' => 'Wonogiri', 'boyolali' => 'Boyolali', 'klaten' => 'Klaten',
+        'jogja' => 'Yogyakarta', 'yogyakarta' => 'Yogyakarta', 'bandung' => 'Bandung',
+        'malang' => 'Malang', 'semarang' => 'Semarang', 'surabaya' => 'Surabaya', 'balikpapan' => 'Balikpapan',
+    ];
+    if ($market === '') {
+        foreach ($geo_labels as $needle => $label) {
+            if (stripos($keyword, $needle) !== false) { $market = $label; break; }
+        }
+    }
+
+    $terms = lpseo_term_sets($brief + ['market' => $market], $settings);
+    $semantic = $terms['semantic'];
+    $entities = $terms['entities'];
+    $core = preg_replace('/\b(jasa|pembuatan|lokal|di|untuk|service|terbaik|profesional)\b/', ' ', strtolower($keyword));
+    $core = trim(preg_replace('/\s+/', ' ', $core));
+    $variants = $language === 'en-US' ? [
+        'how to choose ' . $core, 'cost of ' . $core, $core . ' for small business',
+        $core . ' checklist', 'best ' . $core,
+    ] : [
+        'cara memilih ' . $core, 'biaya ' . $core, $core . ' untuk UMKM',
+        'checklist ' . $core, $core . ' terbaik',
+    ];
+    foreach ($variants as $variant) {
+        if ($core !== '' && trim($variant) !== '') { $semantic[] = trim($variant); }
+    }
+    if ($market !== '') { $semantic[] = $core . ' ' . $market; }
+    $semantic = array_values(array_unique(array_filter($semantic)));
+
+    $labels = $language === 'en-US' ? [
+        'hero' => 'Promise and target keyword', 'problem' => 'Customer problem', 'impact' => 'Impact without exaggeration',
+        'service' => 'Scope and offer', 'deliverables' => 'What is included', 'specifications' => 'Specifications',
+        'criteria' => 'How to choose', 'process' => 'Process steps', 'advantages' => 'Verified advantages',
+        'benefits' => 'Benefits tied to facts', 'pricing' => 'Quote or confirmed pricing', 'faq' => 'Buying questions',
+        'contact' => 'Next step', 'products' => 'Product comparison', 'care' => 'Care and maintenance',
+    ] : [
+        'hero' => 'Janji nilai dan keyword target', 'problem' => 'Masalah pelanggan', 'impact' => 'Dampak tanpa berlebihan',
+        'service' => 'Lingkup dan penawaran', 'deliverables' => 'Apa saja yang didapat', 'specifications' => 'Spesifikasi',
+        'criteria' => 'Kriteria memilih', 'process' => 'Tahapan kerja', 'advantages' => 'Keunggulan yang bisa dibuktikan',
+        'benefits' => 'Manfaat berdasarkan fakta', 'pricing' => 'Penawaran harga / cara minta quote', 'faq' => 'Pertanyaan pembeli',
+        'contact' => 'Langkah berikutnya', 'products' => 'Perbandingan produk', 'care' => 'Perawatan',
+    ];
+    $plan = lpseo_section_plan($brief + ['type' => $type, 'framework' => $framework, 'market' => $market]);
+    $outline = [];
+    foreach (array_keys($plan) as $section) {
+        $outline[] = ($labels[$section] ?? ucfirst($section)) . ' — ' . $keyword;
+    }
+
+    $support_topics = $language === 'en-US' ? [
+        ['funnel' => 'tofu', 'keyword' => 'how to choose ' . $core, 'title' => 'How to choose ' . $core . ' in ' . $market],
+        ['funnel' => 'mofu', 'keyword' => $core . ' checklist', 'title' => $core . ' checklist for local businesses'],
+        ['funnel' => 'bofu', 'keyword' => 'cost of ' . $core, 'title' => 'How the cost of ' . $core . ' is determined'],
+    ] : [
+        ['funnel' => 'tofu', 'keyword' => 'cara memilih ' . $core, 'title' => 'Cara memilih ' . $core . ' di ' . $market],
+        ['funnel' => 'mofu', 'keyword' => 'checklist ' . $core, 'title' => 'Checklist ' . $core . ' untuk usaha lokal'],
+        ['funnel' => 'bofu', 'keyword' => 'biaya ' . $core, 'title' => 'Bagaimana biaya ' . $core . ' ditentukan'],
+    ];
+    $support_lines = [];
+    foreach ($support_topics as $topic) {
+        if ($core === '') { continue; }
+        $support_lines[] = strtoupper($topic['funnel']) . ': ' . $topic['keyword'] . ' — ' . $topic['title'];
+    }
+
+    return [
+        'keyword' => $keyword, 'market' => $market,
+        'semantic' => $semantic, 'entity_list' => $entities,
+        'semantic_keywords' => implode("\n", $semantic),
+        'entities' => implode("\n", $entities),
+        'lp_outline' => implode("\n", $outline),
+        'support_outline' => implode("\n", $support_lines),
+        'support_topics' => $support_topics,
+        'source' => 'auto',
+    ];
+}
+
 /** Append a compact area/entity block when terms are missing from generated copy. */
 function lpseo_append_terms_section($html, array $terms) {
     $missing = [];
@@ -854,7 +947,14 @@ function lpseo_generate_page(array $brief, array $settings) {
         }, $products);
     }
 
-    $term_sets = lpseo_term_sets($brief, $settings);
+    $intel = lpseo_keyword_intel($brief, $settings);
+    $fallback_terms = lpseo_term_sets($brief, $settings);
+    $brief_semantic = lpseo_parse_terms($brief['semantic_keywords'] ?? '');
+    $brief_entities = lpseo_parse_terms($brief['entities'] ?? '');
+    $term_sets = [
+        'semantic' => $brief_semantic ?: ($intel['semantic'] ?? $fallback_terms['semantic']),
+        'entities' => $brief_entities ?: ($intel['entity_list'] ?? $fallback_terms['entities']),
+    ];
     $seo_terms = ['semantic_keywords' => $term_sets['semantic'], 'entities' => $term_sets['entities']];
     $context = [
         'schema_version' => 1,
@@ -869,16 +969,18 @@ function lpseo_generate_page(array $brief, array $settings) {
         'section_instructions' => $plan,
         'category_facts' => $facts,
         'price_cards' => lpseo_price_cards_data($brief),
-        'semantic_keywords' => isset($brief['semantic_keywords']) && is_array($brief['semantic_keywords']) && $brief['semantic_keywords']
-            ? $brief['semantic_keywords'] : $seo_terms['semantic_keywords'],
-        'entities' => isset($brief['entities']) && is_array($brief['entities']) && $brief['entities']
-            ? $brief['entities'] : $seo_terms['entities'],
+        'semantic_keywords' => $term_sets['semantic'],
+        'entities' => $term_sets['entities'],
+        'lp_outline' => lpseo_parse_terms($brief['lp_outline'] ?? '') ?: ($intel['lp_outline'] ?? ''),
+        'support_outline' => lpseo_parse_terms($brief['support_outline'] ?? '') ?: ($intel['support_outline'] ?? ''),
         'date' => wp_date('Y-m-d'),
     ];
     $prompt = 'Write a conversion-focused LONG-FORM LANDING PAGE — NOT a blog article — for the supplied brief. ' .
         'Return only a JSON object; each requested section key maps to an object with: heading (string), ' .
         'paragraphs (array of short 1-2 sentence strings), bullets (array of scannable benefit/feature lines), ' .
         'and optionally items (array of offer cards: {title, description, bullets[]}). ' .
+        'First follow the supplied lp_outline as the approved outline: keep its order and turn each line into one section. ' .
+        'The support_outline is the SILO plan, not LP copy. ' .
         'Think like a sales page for a serious buyer: outcome first, then what they get, why it is credible, process, proof, ' .
         'objection-handling FAQ, quote request. Use bold benefit-led headings, short paragraphs, many bullets/cards. ' .
         'Never write long essay paragraphs. Total word count across paragraphs+bullets+items must be at least ' . LPSEO_MIN_WORDS . ' words; target ' . (LPSEO_MIN_WORDS + 150) . '. ' .
@@ -929,6 +1031,28 @@ function lpseo_generate_page(array $brief, array $settings) {
  *
  * @return array|WP_Error
  */
+/** Fill keyword intelligence into a suggestion without overwriting supplied values. */
+function lpseo_apply_keyword_intel(array $suggestion, array $settings) {
+    $intel = lpseo_keyword_intel([
+        'keyword' => $suggestion['keyword'] ?? '',
+        'market' => $suggestion['market'] ?? '',
+        'type' => $suggestion['type'] ?? 'service',
+        'language' => $suggestion['language'] ?? 'id-ID',
+        'framework' => $suggestion['framework'] ?? 'aida',
+    ], $settings);
+    if (!$intel) { return $suggestion; }
+    foreach (['semantic_keywords', 'entities', 'lp_outline', 'support_outline'] as $key) {
+        if (trim((string) ($suggestion[$key] ?? '')) === '') {
+            $suggestion[$key] = $intel[$key];
+        }
+    }
+    if (trim((string) ($suggestion['market'] ?? '')) === '' && $intel['market'] !== '') {
+        $suggestion['market'] = $intel['market'];
+    }
+    $suggestion['keyword_intel'] = $intel;
+    return $suggestion;
+}
+
 /** Local fallback so "Generate saran" still fills ideas without a configured provider. */
 function lpseo_suggest_fallback(array $brief, array $settings, $post_title = '') {
     $type = isset($brief['type']) && is_string($brief['type']) ? $brief['type'] : 'service';
@@ -986,7 +1110,7 @@ function lpseo_suggest_fallback(array $brief, array $settings, $post_title = '')
         $suggestion['category_fields']['pricing'] = trim($pricing_hint);
     }
     $suggestion['source'] = 'local';
-    return $suggestion;
+    return lpseo_apply_keyword_intel($suggestion, $settings);
 }
 
 function lpseo_suggest_brief(array $brief, array $settings, $post_title = '') {
@@ -1027,8 +1151,10 @@ function lpseo_suggest_brief(array $brief, array $settings, $post_title = '') {
         'keyword (target keyword), market (city/market, empty if unknown), brand (empty if unknown), ' .
         'offer (concise verifiable scope; do NOT invent specifics), type (one of service,digital,physical,amazon; keep supplied type), ' .
         'framework (one of aida,pas,fab), seo_title, seo_description, ' .
+        'semantic_keywords, entities, lp_outline and support_outline (newline-separated keyword research and section/topic outlines; ' .
+        'always derive them from the supplied keyword and market), ' .
         'and category_fields (object mapping each supplied category_field_keys key to a short suggestion or empty string). ' .
-        'Suggestions are advisory for the user to verify. Never invent prices, testimonials, certifications, addresses, ' .
+        'Outlines must be planned before full copy. Suggestions are advisory for the user to verify. Never invent prices, testimonials, certifications, addresses, ' .
         'contact details, Amazon products, affiliate URLs, or results. Leave pricing/proof/coverage/catalog empty unless supplied. ' .
         'Do not change existing non-empty values; only fill gaps. ' . wp_json_encode($context);
 
@@ -1042,7 +1168,7 @@ function lpseo_suggest_brief(array $brief, array $settings, $post_title = '') {
     }
     $suggestion = lpseo_sanitize_suggestion($document, $type, $category_keys, $language);
     $suggestion['source'] = 'ai';
-    return $suggestion;
+    return lpseo_apply_keyword_intel($suggestion, $settings);
 }
 
 /** Sanitize an AI suggestion; never trust provider output. */
@@ -1055,6 +1181,10 @@ function lpseo_sanitize_suggestion(array $doc, $type, array $category_keys, $lan
         'offer' => sanitize_textarea_field($pick($doc['offer'] ?? '')),
         'seo_title' => sanitize_text_field($pick($doc['seo_title'] ?? '')),
         'seo_description' => sanitize_textarea_field($pick($doc['seo_description'] ?? '')),
+        'semantic_keywords' => sanitize_textarea_field($pick($doc['semantic_keywords'] ?? '')),
+        'entities' => sanitize_textarea_field($pick($doc['entities'] ?? '')),
+        'lp_outline' => sanitize_textarea_field($pick($doc['lp_outline'] ?? '')),
+        'support_outline' => sanitize_textarea_field($pick($doc['support_outline'] ?? '')),
         'type' => $type,
         'language' => $language === 'en-US' ? 'en-US' : 'id-ID',
         'framework' => in_array($doc['framework'] ?? '', ['aida', 'pas', 'fab'], true) ? $doc['framework'] : '',

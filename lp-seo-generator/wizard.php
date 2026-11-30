@@ -154,6 +154,15 @@ add_action('admin_post_lpseo_wizard_step1', function () {
             ? sanitize_title($_POST['slug'])
             : sanitize_title($market_value),
     ];
+    // Always have keyword intelligence before outlining/writing copy, even if JS is unavailable.
+    $intel = lpseo_keyword_intel([
+        'keyword' => $keyword_value, 'market' => $market_value,
+        'type' => $type, 'framework' => 'aida', 'language' => 'id-ID',
+    ], $wizard_settings);
+    foreach (['semantic_keywords', 'entities', 'lp_outline', 'support_outline'] as $intel_key) {
+        $posted = isset($_POST[$intel_key]) && is_string($_POST[$intel_key]) ? sanitize_textarea_field($_POST[$intel_key]) : '';
+        $brief[$intel_key] = $posted !== '' ? $posted : ($intel[$intel_key] ?? '');
+    }
     $cards = absint($brief['pricing_count']);
     if ($cards > 4) {
         $cards = 4;
@@ -337,6 +346,11 @@ function lpseo_wizard_page() {
         }
         echo '</select></label></p>';
         echo '<p><label>Keyword target <input type="text" name="keyword" class="regular-text" required placeholder="jasa pembuatan website di Solo"></label></p>';
+        // Keyword intelligence runs on first keyword entry and is stored with the brief.
+        foreach (['semantic_keywords', 'entities', 'lp_outline', 'support_outline'] as $intel_field) {
+            echo '<input type="hidden" name="' . esc_attr($intel_field) . '" value="">';
+        }
+        echo '<p class="lpseo-hint lpseo-intel-hint">Semantic keyword, entitas, dan outline dibuat otomatis dari keyword, lalu AI menyempurnakan konten LP dan artikel.</p>';
         echo '<p><label>Kota <input type="text" name="market" class="regular-text" required placeholder="Solo"></label></p>';
         echo '<p><label>Jenis <select name="type"><option value="service">Jasa</option><option value="digital">Produk digital</option><option value="physical">Produk fisik</option><option value="amazon">Amazon</option></select></label></p>';
         echo '<p><label>Nomor WhatsApp (opsional) <input type="text" name="whatsapp_number" class="regular-text" placeholder="08123456789"></label></p>';

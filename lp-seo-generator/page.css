@@ -134,7 +134,7 @@
 .lpseo-inquiry-form{display:grid;gap:14px}
 .lpseo-inquiry-field{display:grid;gap:6px}
 .lpseo-inquiry-field label{font-weight:700;color:var(--lp-ink);font-size:14px}
-.lpseo-inquiry-field input,.lpseo-inquiry-field textarea{width:100%;font:inherit;color:var(--lp-ink);background:var(--lp-surface);border:1px solid var(--lp-border);border-radius:10px;padding:12px 14px;min-height:48px}
+.lpseo-inquiry-field input,.lpseo-inquiry-field textarea{width:100%;font:inherit;color:var(--lp-ink);background:var(--lp-surface);border:1px solid var(--lp-border);border-radius:12px;padding:12px 14px;min-height:48px;transition:border-color .16s ease,box-shadow .16s ease}
 .lpseo-inquiry-field textarea{resize:vertical;min-height:120px}
 .lpseo-inquiry-field input:focus,.lpseo-inquiry-field textarea:focus{outline:3px solid var(--lp-focus);outline-offset:2px;border-color:var(--lp-accent)}
 .lpseo-inquiry-notice{padding:12px 14px;border-radius:10px;font-weight:700;margin:0 0 14px}
@@ -143,7 +143,7 @@
 .lpseo-theme-dark .lpseo-inquiry-error{border-color:#FF8A8A}
 .lpseo-inquiry-hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}
 .lpseo-inquiry .cf-turnstile{margin:4px 0}
-.lpseo-inquiry button.lpseo-cta{width:100%;border:0}
+.lpseo-inquiry button.lpseo-cta{width:100%;border:0;border-radius:12px}
 @media (min-width:640px){.lpseo-inquiry-form{grid-template-columns:1fr 1fr}.lpseo-inquiry-field:last-of-type,.lpseo-inquiry .cf-turnstile,.lpseo-inquiry button.lpseo-cta{grid-column:1/-1}}
 
 /* Semantic keyword / entity chips */

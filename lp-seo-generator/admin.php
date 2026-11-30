@@ -10,6 +10,10 @@ define('LPSEO_TEXT_DOMAIN', 'lp-seo-generator');
 function lpseo_fields() {
     $fields = [
         'keyword' => ['Keyword target', 'text'],
+        'semantic_keywords' => ['Semantic keyword (otomatis dari keyword; satu per baris)', 'textarea'],
+        'entities' => ['Entitas keyword / area (otomatis dari keyword; satu per baris)', 'textarea'],
+        'lp_outline' => ['Outline LP (dibuat sebelum konten; satu per baris)', 'textarea'],
+        'support_outline' => ['Outline artikel pendukung (dibuat sebelum konten; satu per baris)', 'textarea'],
         'market' => ['Kota atau pasar target', 'text'],
         'brand' => ['Nama brand khusus LP', 'text'],
         'offer' => ['Brief penawaran dan fakta yang dapat diverifikasi', 'textarea'],
@@ -92,6 +96,7 @@ add_action('admin_enqueue_scripts', function ($hook) {
             'working' => 'Membuat saran…',
             'error' => 'Gagal membuat saran. Periksa konfigurasi provider dan coba lagi.',
             'done' => 'Saran terisi pada field kosong. Tinjau dan edit sebelum menyimpan.',
+            'intel' => 'Semantic keyword, entitas, dan outline otomatis sudah dibuat dari keyword.',
             'nothing' => 'Tidak ada saran baru.',
             'local' => ' (saran lokal: provider AI belum terkonfigurasi).',
         ],
@@ -791,70 +796,71 @@ add_action('admin_init', function () {
     register_setting('lpseo', 'lpseo_settings', ['sanitize_callback' => function ($input) {
         $input = is_array($input) ? $input : [];
         $old = lpseo_settings();
-        $settings = [];
-        foreach (['gemini_model', 'router_model', 'image_model', 'image_size'] as $field) {
-            $settings[$field] = isset($input[$field]) && is_string($input[$field]) ? sanitize_text_field($input[$field]) : '';
+        // Start from saved settings: only fields rendered on the active tab are
+        // submitted, so all other tabs must survive a save untouched.
+        $settings = $old;
+        $has = static function ($key) use ($input) { return array_key_exists($key, $input); };
+        $text = static function ($key) use ($input, $settings, $has) {
+            return $has($key) && is_string($input[$key]) ? sanitize_text_field($input[$key]) : ($settings[$key] ?? '');
+        };
+        $area = static function ($key) use ($input, $settings, $has) {
+            return $has($key) && is_string($input[$key]) ? sanitize_textarea_field($input[$key]) : ($settings[$key] ?? '');
+        };
+        $bool = static function ($key, $default = 0) use ($input, $settings, $has) {
+            if ($has($key)) { return absint($input[$key]) ? 1 : 0; }
+            return array_key_exists($key, $settings) ? ((int) $settings[$key] ? 1 : 0) : $default;
+        };
+        foreach (['gemini_model', 'router_model', 'image_model', 'image_size', 'brand', 'turnstile_site_key'] as $key) {
+            $settings[$key] = $text($key);
         }
-        $settings['brand'] = isset($input['brand']) && is_string($input['brand']) ? sanitize_text_field($input['brand']) : '';
-        $settings['theme'] = (isset($input['theme']) && $input['theme'] === 'dark') ? 'dark' : 'light';
-        foreach (['bg_color', 'text_color', 'accent_color'] as $color_key) {
-            $settings[$color_key] = isset($input[$color_key]) ? sanitize_hex_color($input[$color_key]) : '';
+        $settings['theme'] = $has('theme') && $input['theme'] === 'dark' ? 'dark' : ($settings['theme'] ?? 'light');
+        foreach (['bg_color', 'text_color', 'accent_color'] as $key) {
+            if ($has($key)) { $settings[$key] = sanitize_hex_color($input[$key]); }
         }
-        $settings['semantic_keywords'] = isset($input['semantic_keywords']) && is_string($input['semantic_keywords'])
-            ? sanitize_textarea_field($input['semantic_keywords']) : '';
-        $settings['entities'] = isset($input['entities']) && is_string($input['entities'])
-            ? sanitize_textarea_field($input['entities']) : '';
-        $settings['inquiry_enabled'] = !array_key_exists('inquiry_enabled', $input) ? 1 : (absint($input['inquiry_enabled']) ? 1 : 0);
-        $language_mode = isset($input['inquiry_language']) ? sanitize_key($input['inquiry_language']) : 'auto';
-        $settings['inquiry_language'] = in_array($language_mode, ['auto', 'id-ID', 'en-US'], true) ? $language_mode : 'auto';
+        foreach (['semantic_keywords', 'entities', 'brief', 'inquiry_fields',
+            'inquiry_success_text', 'inquiry_success_text_en'] as $key) {
+            $settings[$key] = $area($key);
+        }
         foreach (['inquiry_title', 'inquiry_button_text', 'inquiry_intro',
             'inquiry_label_name', 'inquiry_label_email', 'inquiry_label_phone', 'inquiry_label_message',
             'inquiry_title_en', 'inquiry_button_text_en', 'inquiry_intro_en',
-            'inquiry_label_name_en', 'inquiry_label_email_en', 'inquiry_label_phone_en', 'inquiry_label_message_en'] as $text_key) {
-            $settings[$text_key] = isset($input[$text_key]) && is_string($input[$text_key])
-                ? sanitize_text_field($input[$text_key]) : '';
+            'inquiry_label_name_en', 'inquiry_label_email_en', 'inquiry_label_phone_en', 'inquiry_label_message_en'] as $key) {
+            $settings[$key] = $text($key);
         }
-        $settings['inquiry_fields'] = isset($input['inquiry_fields']) && is_string($input['inquiry_fields'])
-            ? sanitize_textarea_field($input['inquiry_fields']) : '';
-        foreach (['inquiry_success_text', 'inquiry_success_text_en'] as $textarea_key) {
-            $settings[$textarea_key] = isset($input[$textarea_key]) && is_string($input[$textarea_key])
-                ? sanitize_textarea_field($input[$textarea_key]) : '';
+        $settings['inquiry_notify_email'] = $has('inquiry_notify_email') && is_string($input['inquiry_notify_email'])
+            ? sanitize_email($input['inquiry_notify_email']) : ($settings['inquiry_notify_email'] ?? '');
+        $settings['inquiry_rate_limit'] = $has('inquiry_rate_limit')
+            ? min(20, max(1, absint($input['inquiry_rate_limit']))) : ($settings['inquiry_rate_limit'] ?? 5);
+        $settings['inquiry_rate_window'] = $has('inquiry_rate_window')
+            ? min(86400, max(60, absint($input['inquiry_rate_window']))) : ($settings['inquiry_rate_window'] ?? 3600);
+        $settings['posts_per_day'] = $has('posts_per_day')
+            ? min(4, max(1, absint($input['posts_per_day']))) : ($settings['posts_per_day'] ?? 1);
+        $language = $has('inquiry_language') ? sanitize_key($input['inquiry_language']) : ($settings['inquiry_language'] ?? 'auto');
+        $settings['inquiry_language'] = in_array($language, ['auto', 'id-ID', 'en-US'], true) ? $language : 'auto';
+        $geo = $has('inquiry_geo_provider') ? sanitize_key($input['inquiry_geo_provider']) : ($settings['inquiry_geo_provider'] ?? 'auto');
+        $settings['inquiry_geo_provider'] = in_array($geo, ['auto', 'cloudflare', 'ipapi', 'none'], true) ? $geo : 'auto';
+        foreach (['inquiry_enabled' => 1, 'inquiry_trust_cf' => 0, 'turnstile_enabled' => 0, 'schedule_enabled' => 0] as $key => $default) {
+            $settings[$key] = $bool($key, $default);
         }
-        $settings['inquiry_notify_email'] = isset($input['inquiry_notify_email']) && is_string($input['inquiry_notify_email'])
-            ? sanitize_email($input['inquiry_notify_email']) : '';
-        $settings['inquiry_rate_limit'] = min(20, max(1, absint($input['inquiry_rate_limit'] ?? 5)));
-        $settings['inquiry_rate_window'] = min(86400, max(60, absint($input['inquiry_rate_window'] ?? 3600)));
-        $geo_provider = isset($input['inquiry_geo_provider']) ? sanitize_key($input['inquiry_geo_provider']) : 'auto';
-        $settings['inquiry_geo_provider'] = in_array($geo_provider, ['auto', 'cloudflare', 'ipapi', 'none'], true) ? $geo_provider : 'auto';
-        $settings['inquiry_trust_cf'] = !empty($input['inquiry_trust_cf']) ? 1 : 0;
-        $settings['turnstile_enabled'] = !empty($input['turnstile_enabled']) ? 1 : 0;
-        $settings['turnstile_site_key'] = isset($input['turnstile_site_key']) && is_string($input['turnstile_site_key'])
-            ? sanitize_text_field($input['turnstile_site_key']) : '';
-        $new_turnstile_secret = isset($input['turnstile_secret_key']) && is_string($input['turnstile_secret_key'])
-            ? sanitize_text_field($input['turnstile_secret_key']) : '';
+        $new_secret = $text('turnstile_secret_key');
         // Blank password field keeps the saved secret; never echo it back.
-        $settings['turnstile_secret_key'] = $new_turnstile_secret ?:
-            (isset($old['turnstile_secret_key']) && is_string($old['turnstile_secret_key']) ? $old['turnstile_secret_key'] : '');
-        $settings['schedule_enabled'] = !empty($input['schedule_enabled']) ? 1 : 0;
-        $settings['posts_per_day'] = min(4, max(1, absint($input['posts_per_day'] ?? 1)));
-        $tag = isset($input['amazon_affiliate_tag']) && is_string($input['amazon_affiliate_tag']) ? sanitize_text_field($input['amazon_affiliate_tag']) : '';
+        $settings['turnstile_secret_key'] = $new_secret !== '' ? $new_secret : ($settings['turnstile_secret_key'] ?? '');
+        $tag = $text('amazon_affiliate_tag');
         $settings['amazon_affiliate_tag'] = preg_match('/^[A-Za-z0-9_-]*$/', $tag) ? $tag : '';
         foreach (['gemini', 'router'] as $provider) {
-            $field = $provider . '_key';
-            $new_key = isset($input[$field]) && is_string($input[$field]) ? sanitize_text_field($input[$field]) : '';
-            // Keep existing secret when field left blank; explicit checkbox clears it.
-            $settings[$field] = !empty($input[$provider . '_clear']) ? '' : ($new_key ?: (isset($old[$field]) && is_string($old[$field]) ? $old[$field] : ''));
+            $key = $provider . '_key';
+            $new_key = $has($key) && is_string($input[$key]) ? sanitize_text_field($input[$key]) : '';
+            $settings[$key] = !empty($input[$provider . '_clear']) ? '' :
+                ($new_key ?: ($settings[$key] ?? ''));
         }
-        $router_url = isset($input['router_url']) && is_string($input['router_url']) ? esc_url_raw($input['router_url'], ['https']) : '';
-        $settings['router_url'] = $router_url;
-        $settings['brief'] = isset($input['brief']) && is_string($input['brief']) ? sanitize_textarea_field($input['brief']) : '';
-        $settings['brands'] = [];
-        $brands_input = isset($input['brands']) && is_string($input['brands']) ? sanitize_textarea_field($input['brands']) : '';
-        $lines = preg_split('/\R/u', $brands_input);
-        foreach ((is_array($lines) ? $lines : []) as $brand) {
-            $brand = trim($brand);
-            if ($brand !== '') {
-                $settings['brands'][md5($brand)] = $brand;
+        $settings['router_url'] = $has('router_url') && is_string($input['router_url'])
+            ? esc_url_raw($input['router_url'], ['https']) : ($settings['router_url'] ?? '');
+        if ($has('brands')) {
+            $settings['brands'] = [];
+            $lines = preg_split('/\R/u', is_string($input['brands']) ? sanitize_textarea_field($input['brands']) : '');
+            foreach ((is_array($lines) ? $lines : []) as $brand) {
+                $brand = trim($brand);
+                if ($brand !== '') { $settings['brands'][md5($brand)] = $brand; }
             }
         }
         return $settings;
@@ -866,8 +872,21 @@ function lpseo_settings_page() {
         wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
     }
     $settings = lpseo_settings();
+    $tabs = [
+        'umum' => 'Umum & Tampilan', 'ai' => 'AI & Gambar', 'keyword' => 'Keyword & SILO',
+        'inquiry' => 'Form Inquiry', 'amazon' => 'Amazon & Lainnya',
+    ];
+    $active_tab = isset($_GET['tab']) ? sanitize_key((string) $_GET['tab']) : 'umum';
+    if (!isset($tabs[$active_tab])) { $active_tab = 'umum'; }
     echo '<div class="wrap lpseo-admin"><h1>' . esc_html('LP SEO Generator') . '</h1>';
-    echo '<p class="lpseo-admin-intro">' . esc_html('Brief global brand, profil brand tersimpan, dan konfigurasi provider AI. API key tidak pernah ditampilkan.') . '</p>';
+    echo '<p class="lpseo-admin-intro">' . esc_html('Pengaturan dikelompokkan per fitur. API key tidak pernah ditampilkan.') . '</p>';
+    echo '<nav class="lpseo-settings-tabs" aria-label="' . esc_attr('Tab pengaturan') . '">';
+    foreach ($tabs as $tab_key => $tab_label) {
+        $url = add_query_arg(['page' => 'lpseo-settings', 'tab' => $tab_key], admin_url('admin.php'));
+        echo '<a class="' . esc_attr($tab_key === $active_tab ? 'active' : '') . '" href="' . esc_url($url) . '"' .
+            ($tab_key === $active_tab ? ' aria-current="page"' : '') . '>' . esc_html($tab_label) . '</a>';
+    }
+    echo '</nav>';
     settings_errors();
     echo '<form method="post" action="options.php">';
     settings_fields('lpseo');
@@ -921,7 +940,19 @@ function lpseo_settings_page() {
         'image_size' => ['Ukuran gambar (mis. 1024x1024)', 'text'],
         'amazon_affiliate_tag' => ['Kode afiliasi Amazon (tag)', 'text'],
     ];
+    $tab_map = [
+        'umum' => ['theme', 'bg_color', 'text_color', 'accent_color', 'brand', 'brief', 'brands'],
+        'ai' => ['gemini_model', 'gemini_key', 'router_url', 'router_model', 'router_key', 'image_model', 'image_size'],
+        'keyword' => ['semantic_keywords', 'entities', 'schedule_enabled', 'posts_per_day'],
+        'inquiry' => array_values(array_filter(array_keys($fields), static function ($key) {
+            return strpos($key, 'inquiry_') === 0 || strpos($key, 'turnstile_') === 0;
+        })),
+        'amazon' => ['amazon_affiliate_tag'],
+    ];
+    $visible_keys = isset($tab_map[$active_tab]) ? $tab_map[$active_tab] : $tab_map['umum'];
+    echo '<div class="lpseo-settings-panel">';
     foreach ($fields as $key => $definition) {
+        if (!in_array($key, $visible_keys, true)) { continue; }
         $value = $settings[$key] ?? '';
         if (is_bool($value)) { $value = $value ? '1' : '0'; }
         if (is_int($value) || is_float($value)) { $value = (string) $value; }
@@ -966,7 +997,7 @@ function lpseo_settings_page() {
                 ' <label><input type="checkbox" name="lpseo_settings[' . esc_attr($provider) . '_clear]" value="1"> ' . esc_html('Hapus API key') . '</label></span></td></tr>';
         }
     }
-    echo '</table>';
+    echo '</table></div>';
     submit_button();
     echo '</form></div>';
 }
@@ -1438,6 +1469,30 @@ add_action('wp_ajax_lpseo_suggest', function () {
         wp_send_json_error(['message' => $suggestion->get_error_message()], 400);
     }
     wp_send_json_success($suggestion);
+});
+
+/** Run keyword intelligence as soon as the first keyword is entered. */
+add_action('wp_ajax_lpseo_keyword_intel', function () {
+    if (!current_user_can('edit_pages')) {
+        wp_send_json_error(['message' => 'Akses ditolak.'], 403);
+    }
+    check_ajax_referer('lpseo_suggest', '_ajax_nonce');
+    $keyword = isset($_POST['keyword']) && is_string($_POST['keyword']) ? sanitize_text_field(wp_unslash($_POST['keyword'])) : '';
+    if ($keyword === '') {
+        wp_send_json_error(['message' => 'Keyword belum diisi.'], 400);
+    }
+    $brief = [
+        'keyword' => $keyword,
+        'market' => isset($_POST['market']) && is_string($_POST['market']) ? sanitize_text_field(wp_unslash($_POST['market'])) : '',
+        'type' => isset($_POST['type']) && is_string($_POST['type']) ? sanitize_key($_POST['type']) : 'service',
+        'language' => isset($_POST['language']) && is_string($_POST['language']) ? sanitize_key($_POST['language']) : 'id-ID',
+        'framework' => isset($_POST['framework']) && is_string($_POST['framework']) ? sanitize_key($_POST['framework']) : 'aida',
+    ];
+    $intel = lpseo_keyword_intel($brief, lpseo_settings());
+    if (!$intel) {
+        wp_send_json_error(['message' => 'Keyword tidak valid.'], 400);
+    }
+    wp_send_json_success($intel);
 });
 
 function lpseo_action_note() {

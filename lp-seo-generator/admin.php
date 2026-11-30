@@ -462,6 +462,7 @@ function lpseo_topics_save($lp_id, $topics) {
 }
 
 add_action('admin_post_lpseo_topics_generate', function () {
+    lpseo_raise_time_limit(300);
     $post = lpseo_topics_action_page();
     $brief = get_post_meta($post->ID, '_lpseo_brief', true);
     $brief = is_array($brief) ? $brief : [];
@@ -557,6 +558,7 @@ add_action('admin_post_lpseo_topic_delete', function () {
 });
 
 add_action('admin_post_lpseo_topic_draft', function () {
+    lpseo_raise_time_limit(300);
     $post = lpseo_topics_action_page();
     $index = isset($_POST['topic_index']) && is_scalar($_POST['topic_index']) ? absint($_POST['topic_index']) : -1;
     $topics = get_post_meta($post->ID, '_lpseo_topics', true);
@@ -748,7 +750,16 @@ function lpseo_settings_page() {
         if ($key === 'brands') {
             $value = implode("\n", isset($settings['brands']) && is_array($settings['brands']) ? $settings['brands'] : []);
         }
-        lpseo_input('lpseo_settings', $key, $definition, $definition[1] === 'password' ? '' : (is_string($value) ? $value : ''));
+        if ($key === 'image_model' && function_exists('lpseo_image_models') && lpseo_image_models()) {
+            echo '<tr><th scope="row"><label for="lpseo_settings_image_model">' . esc_html($definition[0]) . '</label></th><td>';
+            echo '<select id="lpseo_settings_image_model" name="lpseo_settings[image_model]">';
+            foreach (lpseo_image_models() as $model_id) {
+                echo '<option value="' . esc_attr($model_id) . '"' . selected($model_id, (string) $value, false) . '>' . esc_html($model_id) . '</option>';
+            }
+            echo '</select><p class="lpseo-hint">' . esc_html('Daftar dari /v1/models/image. Model teks tidak menghasilkan gambar.') . '</p></td></tr>';
+        } else {
+            lpseo_input('lpseo_settings', $key, $definition, $definition[1] === 'password' ? '' : (is_string($value) ? $value : ''));
+        }
         if ($definition[1] === 'password') {
             $provider = substr($key, 0, -4);
             $has = isset($settings[$key]) && is_string($settings[$key]) && $settings[$key] !== '';
@@ -1125,6 +1136,7 @@ add_action('save_post_page', function ($post_id) {
  * ------------------------------------------------------------------------ */
 
 add_action('admin_post_lpseo_generate', function () {
+    lpseo_raise_time_limit(300);
     $post = lpseo_action_page('generate');
     $revision = lpseo_editor_revision($post);
     if (!hash_equals($revision, lpseo_action_revision()) || !in_array($post->post_status, ['draft', 'pending', 'publish'], true)) {

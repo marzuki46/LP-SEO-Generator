@@ -597,6 +597,7 @@ function lpseo_generate_local_document(array $brief, array $plan, array $facts, 
 
 /** Legacy LP generator orchestrator (kept during rollout). */
 function lpseo_generate_page(array $brief, array $settings) {
+    if (function_exists('lpseo_raise_time_limit')) { lpseo_raise_time_limit(300); }
     $config = lpseo_ai_provider($brief, $settings);
     if (is_wp_error($config)) {
         // Keep the LP usable: fall back to a deterministic draft from supplied data.

@@ -100,19 +100,33 @@ function lpseo_generate_image($post_id, array $brief, array $settings) {
         ? $settings['image_size'] : '1024x1024';
     $prompt = lpseo_image_prompt($brief, $settings, lpseo_brand($brief, $settings));
     $url = $base . '/images/generations?response_format=binary';
-    $response = wp_safe_remote_post($url, [
-        'headers' => ['Authorization' => 'Bearer ' . $key, 'Content-Type' => 'application/json'],
-        'body' => wp_json_encode(['model' => $model, 'prompt' => $prompt, 'size' => $size]),
-        'timeout' => 120,
-        'redirection' => 0,
-        'limit_response_size' => 12 * 1024 * 1024,
-    ]);
+    $response = null;
+    $status = 0;
+    for ($attempt = 0; $attempt < 3; $attempt++) {
+        $response = wp_safe_remote_post($url, [
+            'headers' => ['Authorization' => 'Bearer ' . $key, 'Content-Type' => 'application/json'],
+            'body' => wp_json_encode(['model' => $model, 'prompt' => $prompt, 'size' => $size]),
+            'timeout' => 120,
+            'redirection' => 0,
+            'limit_response_size' => 12 * 1024 * 1024,
+        ]);
+        if (is_wp_error($response)) {
+            if ($attempt === 2) { return new WP_Error('image_request', 'Gagal menghubungi layanan gambar AI.'); }
+            sleep(3 * ($attempt + 1));
+            continue;
+        }
+        $status = (int) wp_remote_retrieve_response_code($response);
+        if ($status === 200) { break; }
+        if ($status !== 429 && $status < 500) {
+            return new WP_Error('image_provider', 'Layanan gambar AI merespons HTTP ' . $status . '.');
+        }
+        if ($attempt < 2) { sleep(3 * ($attempt + 1)); }
+    }
     if (is_wp_error($response)) {
         return new WP_Error('image_request', 'Gagal menghubungi layanan gambar AI.');
     }
-    $status = (int) wp_remote_retrieve_response_code($response);
     if ($status !== 200) {
-        return new WP_Error('image_provider', 'Layanan gambar AI merespons HTTP ' . $status . '.');
+        return new WP_Error('image_provider', 'Layanan gambar AI merespons HTTP ' . $status . ' setelah 3 percobaan.');
     }
     $bytes = (string) wp_remote_retrieve_body($response);
     $mime = lpseo_image_mime($bytes);
@@ -154,6 +168,36 @@ function lpseo_generate_image($post_id, array $brief, array $settings) {
     update_post_meta($attach_id, '_lpseo_image_source', 'ai:' . $model);
     update_post_meta($attach_id, '_lpseo_image_prompt', $prompt);
     return (int) $attach_id;
+}
+
+/** Available image models from 9Router, cached for 15 minutes. */
+function lpseo_image_models() {
+    $cached = get_transient('lpseo_image_models');
+    if (is_array($cached)) {
+        return $cached;
+    }
+    $settings = lpseo_settings();
+    $key = isset($settings['router_key']) && is_string($settings['router_key']) ? $settings['router_key'] : '';
+    $url = isset($settings['router_url']) && is_string($settings['router_url']) ? rtrim($settings['router_url'], '/') . '/models/image' : '';
+    if ($key === '' || $url === '') {
+        return [];
+    }
+    $response = wp_safe_remote_get($url, [
+        'headers' => ['Authorization' => 'Bearer ' . $key, 'Accept' => 'application/json'],
+        'timeout' => 15,
+    ]);
+    if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {
+        return [];
+    }
+    $data = json_decode((string) wp_remote_retrieve_body($response), true);
+    $models = [];
+    foreach (($data['data'] ?? []) as $item) {
+        if (is_array($item) && isset($item['id']) && is_string($item['id'])) {
+            $models[] = $item['id'];
+        }
+    }
+    set_transient('lpseo_image_models', $models, 15 * MINUTE_IN_SECONDS);
+    return $models;
 }
 
 /** Local cover fallback (GD) when AI image is unavailable — always gives the LP a hero visual. */
@@ -210,6 +254,7 @@ add_action('init', 'lpseo_image_hook');
 
 /** Admin action: generate image + set featured image. */
 function lpseo_generate_image_action() {
+    if (function_exists('lpseo_raise_time_limit')) { lpseo_raise_time_limit(300); }
     $post = lpseo_action_page('generate_image');
     $revision = lpseo_editor_revision($post);
     if (!hash_equals($revision, lpseo_action_revision())) {
@@ -219,10 +264,18 @@ function lpseo_generate_image_action() {
     $brief = is_array($brief) ? $brief : [];
     $settings = lpseo_settings();
     $result = lpseo_generate_image($post->ID, $brief, $settings);
+    $notice = 'Gambar hero AI tersimpan sebagai gambar unggulan.';
     if (is_wp_error($result)) {
-        lpseo_return_to_editor($post, $result->get_error_message());
+        // Provider quota/rate-limit must not leave the LP without a hero visual.
+        $error_code = $result->get_error_code();
+        $fallback = lpseo_generate_cover_fallback($post->ID, $brief);
+        if (is_wp_error($fallback)) {
+            lpseo_return_to_editor($post, $result->get_error_message());
+        }
+        $result = $fallback;
+        $notice = 'AI gambar sedang dibatasi (' . $error_code . '). Cover lokal dipasang; coba lagi nanti.';
     }
     set_post_thumbnail($post->ID, (int) $result);
     delete_post_meta($post->ID, '_lpseo_approval');
-    lpseo_return_to_editor($post, 'Gambar hero AI tersimpan sebagai gambar unggulan.');
+    lpseo_return_to_editor($post, $notice);
 }

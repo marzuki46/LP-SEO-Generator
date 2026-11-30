@@ -113,6 +113,7 @@ function lpseo_wizard_nonce($step, $lp_id = 0) {
 
 /* Step 1: create LP page + content. */
 add_action('admin_post_lpseo_wizard_step1', function () {
+    lpseo_raise_time_limit(300);
     if (!current_user_can('edit_pages')) {
         wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
     }
@@ -193,6 +194,7 @@ add_action('admin_post_lpseo_wizard_step1', function () {
 
 /* Step 2: approve + publish + generate topics. */
 add_action('admin_post_lpseo_wizard_step2', function () {
+    lpseo_raise_time_limit(300);
     $post = lpseo_wizard_lp();
     if (!$post) {
         lpseo_wizard_redirect(1, 0, 'LP tidak ditemukan.');
@@ -232,6 +234,7 @@ add_action('admin_post_lpseo_wizard_step2', function () {
 
 /* Step 3: create all article drafts. */
 add_action('admin_post_lpseo_wizard_step3', function () {
+    lpseo_raise_time_limit(300);
     $post = lpseo_wizard_lp();
     if (!$post) {
         lpseo_wizard_redirect(1, 0, 'LP tidak ditemukan.');

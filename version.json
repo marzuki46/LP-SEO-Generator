@@ -1,9 +1,9 @@
 {
-  "version": "0.4.22",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.22/lp-seo-generator-0.4.22.zip",
+  "version": "0.4.24",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.24/lp-seo-generator-0.4.24.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Finalisasi v0.4.21: sembunyikan submenu bantu kosong, artikel SILO tampil sebagai single post, LP 1000+ kata terverifikasi.</li></ul>"
+  "changelog": "<ul><li>Menaikkan batas waktu PHP untuk semua aksi AI (generate LP, topik, artikel, gambar) agar tidak fatal 30 detik.</li><li>Pemilihan model gambar, retry 429/5xx, dan fallback cover lokal tetap tersedia.</li></ul>"
 }

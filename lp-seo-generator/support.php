@@ -387,7 +387,10 @@ add_action('lpseo_publish_support', 'lpseo_publish_support_callback');
 
 /** Register admin actions. */
 function lpseo_support_hook() {
-    add_action('admin_post_lpseo_support_draft', 'lpseo_support_draft_action');
+    add_action('admin_post_lpseo_support_draft', function () {
+    if (function_exists('lpseo_raise_time_limit')) { lpseo_raise_time_limit(300); }
+    lpseo_support_draft_action();
+});
     add_action('admin_post_lpseo_topics', 'lpseo_topics_action');
 }
 add_action('init', 'lpseo_support_hook');

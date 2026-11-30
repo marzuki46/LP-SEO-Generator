@@ -362,3 +362,20 @@ $GLOBALS['posts_override'] = [];
 expect(lpseo_delete_lp(0, true) === 0, 'Invalid LP deletion rejected');
 echo "LP bulk delete helper OK\n";
 
+/* v0.4.28: bilingual inquiry strings and per-LP language resolution. */
+$GLOBALS['option']['lpseo_settings'] = ['inquiry_language' => 'auto'];
+$GLOBALS['meta']['_lpseo_brief'] = ['language' => 'en-US'];
+expect(lpseo_inquiry_language(7) === 'en-US', 'Inquiry follows LP language');
+$GLOBALS['option']['lpseo_settings']['inquiry_language'] = 'id-ID';
+expect(lpseo_inquiry_language(7) === 'id-ID', 'Global inquiry language overrides LP');
+expect(lpseo_inquiry_strings(7)['button'] === 'Kirim inquiry', 'Indonesian inquiry strings');
+$GLOBALS['option']['lpseo_settings']['inquiry_language'] = 'auto';
+$en_strings = lpseo_inquiry_strings(7);
+expect($en_strings['title'] === 'Request a quote' && $en_strings['button'] === 'Send inquiry', 'English inquiry strings');
+$en_form = lpseo_inquiry_form_html(7);
+expect(strpos($en_form, 'Request a quote') !== false && strpos($en_form, 'Send inquiry') !== false, 'English form rendered');
+expect(strpos(lpseo_inquiry_notice('error', 'rate', 7)[1], 'Too many') !== false, 'English error message');
+expect(strpos(lpseo_inquiry_notice('success', '', 7)[1], 'Thank you') !== false, 'English success message');
+$GLOBALS['option']['lpseo_settings'] = [];
+echo "Bilingual inquiry form OK\n";
+

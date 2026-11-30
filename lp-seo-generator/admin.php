@@ -69,6 +69,7 @@ add_action('admin_menu', function () {
     add_submenu_page('lpseo-dashboard', 'Topik LP', null, 'edit_pages', 'lpseo-topics', 'lpseo_topics_page');
     add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat Landing Page', 'edit_pages', 'lpseo-create', 'lpseo_wizard_page');
     add_submenu_page('lpseo-dashboard', 'Inquiry masuk', 'Inquiry', 'edit_pages', 'lpseo-inquiry', 'lpseo_inquiry_list_page');
+    add_submenu_page('lpseo-dashboard', 'Detail Inquiry', null, 'edit_pages', 'lpseo-inquiry-detail', 'lpseo_inquiry_detail_page');
     add_submenu_page('lpseo-dashboard', 'Pengaturan LP SEO', 'Pengaturan', 'manage_options', 'lpseo-settings', 'lpseo_settings_page');
 });
 
@@ -804,14 +805,21 @@ add_action('admin_init', function () {
         $settings['entities'] = isset($input['entities']) && is_string($input['entities'])
             ? sanitize_textarea_field($input['entities']) : '';
         $settings['inquiry_enabled'] = !array_key_exists('inquiry_enabled', $input) ? 1 : (absint($input['inquiry_enabled']) ? 1 : 0);
-        $settings['inquiry_title'] = isset($input['inquiry_title']) && is_string($input['inquiry_title'])
-            ? sanitize_text_field($input['inquiry_title']) : '';
+        $language_mode = isset($input['inquiry_language']) ? sanitize_key($input['inquiry_language']) : 'auto';
+        $settings['inquiry_language'] = in_array($language_mode, ['auto', 'id-ID', 'en-US'], true) ? $language_mode : 'auto';
+        foreach (['inquiry_title', 'inquiry_button_text', 'inquiry_intro',
+            'inquiry_label_name', 'inquiry_label_email', 'inquiry_label_phone', 'inquiry_label_message',
+            'inquiry_title_en', 'inquiry_button_text_en', 'inquiry_intro_en',
+            'inquiry_label_name_en', 'inquiry_label_email_en', 'inquiry_label_phone_en', 'inquiry_label_message_en'] as $text_key) {
+            $settings[$text_key] = isset($input[$text_key]) && is_string($input[$text_key])
+                ? sanitize_text_field($input[$text_key]) : '';
+        }
         $settings['inquiry_fields'] = isset($input['inquiry_fields']) && is_string($input['inquiry_fields'])
             ? sanitize_textarea_field($input['inquiry_fields']) : '';
-        $settings['inquiry_button_text'] = isset($input['inquiry_button_text']) && is_string($input['inquiry_button_text'])
-            ? sanitize_text_field($input['inquiry_button_text']) : '';
-        $settings['inquiry_success_text'] = isset($input['inquiry_success_text']) && is_string($input['inquiry_success_text'])
-            ? sanitize_textarea_field($input['inquiry_success_text']) : '';
+        foreach (['inquiry_success_text', 'inquiry_success_text_en'] as $textarea_key) {
+            $settings[$textarea_key] = isset($input[$textarea_key]) && is_string($input[$textarea_key])
+                ? sanitize_textarea_field($input[$textarea_key]) : '';
+        }
         $settings['inquiry_notify_email'] = isset($input['inquiry_notify_email']) && is_string($input['inquiry_notify_email'])
             ? sanitize_email($input['inquiry_notify_email']) : '';
         $settings['inquiry_rate_limit'] = min(20, max(1, absint($input['inquiry_rate_limit'] ?? 5)));
@@ -871,10 +879,26 @@ function lpseo_settings_page() {
         'semantic_keywords' => ['Semantic keyword (satu per baris)', 'textarea'],
         'entities' => ['Entitas keyword / area (satu per baris)', 'textarea'],
         'inquiry_enabled' => ['Aktifkan form inquiry di semua LP', ['0' => 'Nonaktif', '1' => 'Aktif']],
-        'inquiry_title' => ['Judul form inquiry', 'text'],
+        'inquiry_language' => ['Bahasa form inquiry', [
+            'auto' => 'Otomatis (ikuti bahasa LP)', 'id-ID' => 'Indonesia', 'en-US' => 'English',
+        ]],
+        'inquiry_title' => ['Judul form inquiry (ID)', 'text'],
+        'inquiry_intro' => ['Pembuka form inquiry (ID)', 'text'],
+        'inquiry_button_text' => ['Teks tombol kirim inquiry (ID)', 'text'],
+        'inquiry_success_text' => ['Pesan sukses inquiry (ID)', 'textarea'],
+        'inquiry_label_name' => ['Label field Nama (ID)', 'text'],
+        'inquiry_label_email' => ['Label field Email (ID)', 'text'],
+        'inquiry_label_phone' => ['Label field Telepon (ID)', 'text'],
+        'inquiry_label_message' => ['Label field Pesan (ID)', 'text'],
+        'inquiry_title_en' => ['Inquiry form title (EN)', 'text'],
+        'inquiry_intro_en' => ['Inquiry form intro (EN)', 'text'],
+        'inquiry_button_text_en' => ['Inquiry submit button (EN)', 'text'],
+        'inquiry_success_text_en' => ['Inquiry success message (EN)', 'textarea'],
+        'inquiry_label_name_en' => ['Name field label (EN)', 'text'],
+        'inquiry_label_email_en' => ['Email field label (EN)', 'text'],
+        'inquiry_label_phone_en' => ['Phone field label (EN)', 'text'],
+        'inquiry_label_message_en' => ['Message field label (EN)', 'text'],
         'inquiry_fields' => ['Field form (name, email, phone, message — satu per baris)', 'textarea'],
-        'inquiry_button_text' => ['Teks tombol kirim inquiry', 'text'],
-        'inquiry_success_text' => ['Pesan sukses inquiry', 'textarea'],
         'inquiry_notify_email' => ['Email notifikasi inquiry (kosongkan untuk tidak mengirim)', 'text'],
         'inquiry_rate_limit' => ['Maksimal inquiry per IP per jendela', 'text'],
         'inquiry_rate_window' => ['Jendela throttle IP (detik)', 'text'],
@@ -904,9 +928,17 @@ function lpseo_settings_page() {
         $color_defaults = ['bg_color' => '#F8FAFC', 'text_color' => '#0F172A', 'accent_color' => '#A16207'];
         if (isset($color_defaults[$key]) && ($value === '' || !is_string($value))) { $value = $color_defaults[$key]; }
         $inquiry_defaults = [
-            'inquiry_enabled' => '1', 'inquiry_title' => 'Minta penawaran',
+            'inquiry_enabled' => '1', 'inquiry_language' => 'auto',
+            'inquiry_title' => 'Minta penawaran', 'inquiry_intro' => 'Ceritakan kebutuhan Anda. Kami akan membalas melalui kontak yang Anda berikan.',
             'inquiry_fields' => "name\nemail\nphone\nmessage", 'inquiry_button_text' => 'Kirim inquiry',
             'inquiry_success_text' => 'Pesan Anda sudah kami terima. Kami akan menghubungi Anda melalui kontak yang diberikan.',
+            'inquiry_label_name' => 'Nama', 'inquiry_label_email' => 'Email',
+            'inquiry_label_phone' => 'WhatsApp / Telepon', 'inquiry_label_message' => 'Pesan',
+            'inquiry_title_en' => 'Request a quote', 'inquiry_intro_en' => 'Tell us what you need. We will reply using the contact details you provide.',
+            'inquiry_button_text_en' => 'Send inquiry',
+            'inquiry_success_text_en' => 'Thank you. We have received your message and will contact you soon.',
+            'inquiry_label_name_en' => 'Name', 'inquiry_label_email_en' => 'Email',
+            'inquiry_label_phone_en' => 'WhatsApp / Phone', 'inquiry_label_message_en' => 'Message',
             'inquiry_rate_limit' => '5', 'inquiry_rate_window' => '3600', 'inquiry_geo_provider' => 'auto',
         ];
         if (!array_key_exists($key, $settings) && isset($inquiry_defaults[$key])) { $value = $inquiry_defaults[$key]; }

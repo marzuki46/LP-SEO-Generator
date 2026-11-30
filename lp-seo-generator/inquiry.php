@@ -144,18 +144,69 @@ function lpseo_inquiry_verify_turnstile($token, $ip) {
     return true;
 }
 
+/** Effective form language: global setting overrides the LP language. */
+function lpseo_inquiry_language($lp_id = 0) {
+    $settings = lpseo_settings();
+    $mode = isset($settings['inquiry_language']) ? (string) $settings['inquiry_language'] : 'auto';
+    if ($mode === 'id-ID' || $mode === 'en-US') {
+        return $mode;
+    }
+    $brief = (int) $lp_id > 0 ? get_post_meta((int) $lp_id, '_lpseo_brief', true) : [];
+    return is_array($brief) && ($brief['language'] ?? '') === 'en-US' ? 'en-US' : 'id-ID';
+}
+
+/** All public-facing inquiry strings, localized and optionally customized in Settings. */
+function lpseo_inquiry_strings($lp_id = 0) {
+    $lang = lpseo_inquiry_language($lp_id);
+    $settings = lpseo_settings();
+    $english = $lang === 'en-US';
+    $defaults = $english ? [
+        'title' => 'Request a quote', 'intro' => 'Tell us what you need. We will reply using the contact details you provide.',
+        'button' => 'Send inquiry', 'success' => 'Thank you. We have received your message and will contact you soon.',
+        'label_name' => 'Name', 'label_email' => 'Email', 'label_phone' => 'WhatsApp / Phone', 'label_message' => 'Message',
+        'placeholder_name' => 'Your name', 'placeholder_email' => 'name@company.com',
+        'placeholder_phone' => '08xxxxxxxxxx', 'placeholder_message' => 'Tell us about your project...',
+        'honeypot' => 'Website',
+    ] : [
+        'title' => 'Minta penawaran', 'intro' => 'Ceritakan kebutuhan Anda. Kami akan membalas melalui kontak yang Anda berikan.',
+        'button' => 'Kirim inquiry', 'success' => 'Pesan Anda sudah kami terima. Kami akan menghubungi Anda melalui kontak yang diberikan.',
+        'label_name' => 'Nama', 'label_email' => 'Email', 'label_phone' => 'WhatsApp / Telepon', 'label_message' => 'Pesan',
+        'placeholder_name' => 'Nama Anda', 'placeholder_email' => 'nama@perusahaan.com',
+        'placeholder_phone' => '08xxxxxxxxxx', 'placeholder_message' => 'Ceritakan kebutuhan Anda...',
+        'honeypot' => 'Situs web',
+    ];
+    $custom_keys = ['title', 'intro', 'button', 'success', 'label_name', 'label_email', 'label_phone', 'label_message'];
+    foreach ($custom_keys as $key) {
+        $option_key = 'inquiry_' . $key . ($english ? '_en' : '');
+        if (isset($settings[$option_key]) && trim((string) $settings[$option_key]) !== '') {
+            $defaults[$key] = trim((string) $settings[$option_key]);
+        }
+    }
+    $defaults['language'] = $lang;
+    return $defaults;
+}
+
 /** Fixed, sanitized messages for query-string status codes. */
-function lpseo_inquiry_notice($status, $code) {
+function lpseo_inquiry_notice($status, $code, $lp_id = 0) {
+    $strings = lpseo_inquiry_strings($lp_id);
     if ($status === 'success') {
-        $settings = lpseo_settings();
-        $custom = isset($settings['inquiry_success_text']) ? trim((string) $settings['inquiry_success_text']) : '';
-        return ['success', $custom !== '' ? $custom :
-            'Pesan Anda sudah kami terima. Kami akan menghubungi Anda melalui kontak yang diberikan.'];
+        return ['success', $strings['success']];
     }
     if ($status !== 'error') {
         return ['', ''];
     }
-    $messages = [
+    $messages = ($strings['language'] === 'en-US') ? [
+        'nonce' => 'The form expired. Please reload the page and try again.',
+        'spam' => 'This submission was blocked by the anti-spam filter.',
+        'rate' => 'Too many submissions. Please try again shortly.',
+        'turnstile' => 'Cloudflare Turnstile verification failed. Please try again.',
+        'name' => 'Please enter your name (maximum 80 characters).',
+        'email' => 'Please enter a valid email address.',
+        'phone' => 'The phone number is too long.',
+        'message' => 'Please write a message between 10 and 2000 characters.',
+        'disabled' => 'The inquiry form is not available for this page.',
+        'storage' => 'We could not save your message. Please try again.',
+    ] : [
         'nonce' => 'Form kedaluwarsa. Muat ulang halaman dan coba lagi.',
         'spam' => 'Pengiriman ditolak oleh filter anti-spam.',
         'rate' => 'Terlalu banyak pengiriman. Silakan coba lagi beberapa saat.',
@@ -167,7 +218,10 @@ function lpseo_inquiry_notice($status, $code) {
         'disabled' => 'Form inquiry tidak tersedia untuk halaman ini.',
         'storage' => 'Pesan gagal disimpan. Silakan coba lagi.',
     ];
-    return ['error', $messages[$code] ?? 'Pengiriman gagal. Periksa isian dan coba lagi.'];
+    $fallback = $strings['language'] === 'en-US'
+        ? 'Submission failed. Please check your inputs and try again.'
+        : 'Pengiriman gagal. Periksa isian dan coba lagi.';
+    return ['error', $messages[$code] ?? $fallback];
 }
 
 /** Render the public form. Returns an empty string when disabled. */
@@ -179,17 +233,18 @@ function lpseo_inquiry_form_html($lp_id) {
     $settings = lpseo_settings();
     $fields = lpseo_inquiry_enabled_fields();
     $catalog = lpseo_inquiry_field_catalog();
-    $title = isset($settings['inquiry_title']) && trim((string) $settings['inquiry_title']) !== ''
-        ? trim((string) $settings['inquiry_title']) : 'Minta penawaran';
-    $button = isset($settings['inquiry_button_text']) && trim((string) $settings['inquiry_button_text']) !== ''
-        ? trim((string) $settings['inquiry_button_text']) : 'Kirim inquiry';
+    $strings = lpseo_inquiry_strings($lp_id);
+    foreach ($catalog as $key => $cfg) {
+        if (isset($strings['label_' . $key])) { $catalog[$key]['label'] = $strings['label_' . $key]; }
+        if (isset($strings['placeholder_' . $key])) { $catalog[$key]['placeholder'] = $strings['placeholder_' . $key]; }
+    }
     $seq = isset($GLOBALS['lpseo_inquiry_form_seq']) ? (int) $GLOBALS['lpseo_inquiry_form_seq'] + 1 : 1;
     $GLOBALS['lpseo_inquiry_form_seq'] = $seq;
     $form_id = 'lpseo-inquiry-' . $lp_id . '-' . $seq;
 
     $status = isset($_GET['lpseo_inquiry']) ? sanitize_key((string) $_GET['lpseo_inquiry']) : '';
     $code = isset($_GET['lpseo_inquiry_code']) ? sanitize_key((string) $_GET['lpseo_inquiry_code']) : '';
-    $notice = lpseo_inquiry_notice($status, $code);
+    $notice = lpseo_inquiry_notice($status, $code, $lp_id);
 
     $turnstile = !empty($settings['turnstile_enabled']) &&
         isset($settings['turnstile_site_key']) && trim((string) $settings['turnstile_site_key']) !== '';
@@ -198,8 +253,8 @@ function lpseo_inquiry_form_html($lp_id) {
     }
 
     $html = '<section class="lpseo-inquiry" id="lpseo-inquiry" aria-labelledby="' . esc_attr($form_id . '-title') . '">';
-    $html .= '<h2 id="' . esc_attr($form_id . '-title') . '">' . esc_html($title) . '</h2>';
-    $html .= '<p class="lpseo-inquiry-intro">' . esc_html('Ceritakan kebutuhan Anda. Kami akan membalas melalui kontak yang Anda berikan.') . '</p>';
+    $html .= '<h2 id="' . esc_attr($form_id . '-title') . '">' . esc_html($strings['title']) . '</h2>';
+    $html .= '<p class="lpseo-inquiry-intro">' . esc_html($strings['intro']) . '</p>';
     if ($notice[0] !== '') {
         $html .= '<p class="lpseo-inquiry-notice lpseo-inquiry-' . esc_attr($notice[0]) . '" role="status">' . esc_html($notice[1]) . '</p>';
     }
@@ -227,14 +282,14 @@ function lpseo_inquiry_form_html($lp_id) {
     }
 
     // Honeypot: hidden from humans and assistive tech, tempting to bots.
-    $html .= '<p class="lpseo-inquiry-hp" aria-hidden="true"><label for="' . esc_attr($form_id . '-website') . '">Situs web' .
+    $html .= '<p class="lpseo-inquiry-hp" aria-hidden="true"><label for="' . esc_attr($form_id . '-website') . '">' . esc_html($strings['honeypot']) .
         '<input id="' . esc_attr($form_id . '-website') . '" type="text" name="lpseo_website" tabindex="-1" autocomplete="off"></label></p>';
 
     if ($turnstile) {
         $html .= '<div class="cf-turnstile" data-sitekey="' . esc_attr(trim((string) $settings['turnstile_site_key'])) . '" data-theme="auto"></div>';
     }
 
-    $html .= '<button type="submit" class="lpseo-cta">' . esc_html($button) . '</button>';
+    $html .= '<button type="submit" class="lpseo-cta">' . esc_html($strings['button']) . '</button>';
     $html .= '</form></section>';
     return $html;
 }
@@ -314,7 +369,7 @@ function lpseo_inquiry_handle_submit() {
         'lp_id' => $lp_id, 'lp_title' => get_the_title($lp_id), 'city' => $city,
         'name' => $name, 'email' => $email, 'phone' => $phone, 'message' => $message,
         'ip_hash' => $ip_hash, 'created' => time(), 'turnstile' => empty($settings['turnstile_enabled']) ? 0 : 1,
-        'status' => 'new',
+        'language' => lpseo_inquiry_language($lp_id), 'status' => 'new',
     ];
     foreach ($meta as $key => $value) {
         update_post_meta((int) $post_id, '_lpseo_inquiry_' . $key, $value);
@@ -332,16 +387,23 @@ function lpseo_inquiry_notify($inquiry_id, array $meta) {
     if ($to === '' || !is_email($to)) {
         return;
     }
-    $subject = 'Inquiry baru LP: ' . ($meta['lp_title'] ?? '-');
-    $lines = [
+    $english = ($meta['language'] ?? '') === 'en-US';
+    $subject = ($english ? 'New LP inquiry: ' : 'Inquiry baru LP: ') . ($meta['lp_title'] ?? '-');
+    $lines = $english ? [
+        'LP: ' . ($meta['lp_title'] ?? '-'),
+        'City/IP: ' . (($meta['city'] ?? '') !== '' ? $meta['city'] : 'not detected'),
+        'Name: ' . ($meta['name'] ?? '-'),
+        'Email: ' . ($meta['email'] ?? '-'),
+        'Phone: ' . ($meta['phone'] ?? '-'),
+        '', ($meta['message'] ?? ''), '',
+        'View: ' . admin_url('admin.php?page=lpseo-inquiry'),
+    ] : [
         'LP: ' . ($meta['lp_title'] ?? '-'),
         'Kota/IP: ' . (($meta['city'] ?? '') !== '' ? $meta['city'] : 'tidak terdeteksi'),
         'Nama: ' . ($meta['name'] ?? '-'),
         'Email: ' . ($meta['email'] ?? '-'),
         'Telepon: ' . ($meta['phone'] ?? '-'),
-        '',
-        ($meta['message'] ?? ''),
-        '',
+        '', ($meta['message'] ?? ''), '',
         'Lihat: ' . admin_url('admin.php?page=lpseo-inquiry'),
     ];
     wp_mail($to, $subject, implode("\n", $lines), ['Content-Type: text/plain; charset=UTF-8']);
@@ -400,6 +462,7 @@ function lpseo_inquiry_list_page() {
     if (!in_array($status_filter, ['', 'new', 'read', 'replied'], true)) {
         $status_filter = '';
     }
+    $search = isset($_GET['q']) ? sanitize_text_field((string) $_GET['q']) : '';
     $args = [
         'post_type' => 'lpseo_inquiry', 'post_status' => 'publish', 'numberposts' => 50,
         'orderby' => 'date', 'order' => 'DESC', 'suppress_filters' => true,
@@ -413,6 +476,17 @@ function lpseo_inquiry_list_page() {
     }
     if ($meta_query) { $args['meta_query'] = $meta_query; }
     $items = get_posts($args);
+    if ($search !== '') {
+        $items = array_values(array_filter((array) $items, static function ($item) use ($search) {
+            $fields = ['name', 'email', 'phone', 'city', 'message', 'language', 'lp_title'];
+            foreach ($fields as $field) {
+                if (stripos((string) get_post_meta($item->ID, '_lpseo_inquiry_' . $field, true), $search) !== false) {
+                    return true;
+                }
+            }
+            return stripos((string) $item->post_title, $search) !== false;
+        }));
+    }
 
     echo '<div class="wrap lpseo-admin"><h1>' . esc_html('Inquiry masuk') . '</h1>';
     echo '<p class="lpseo-admin-intro">' . esc_html('Pesan dari form inquiry LP. LP, kota, dan status tercatat otomatis; alamat IP hanya disimpan sebagai hash.') . '</p>';
@@ -428,15 +502,18 @@ function lpseo_inquiry_list_page() {
     foreach (['' => 'Semua', 'new' => 'Baru', 'read' => 'Dibaca', 'replied' => 'Dibalas'] as $key => $label) {
         echo '<option value="' . esc_attr($key) . '"' . selected($status_filter, $key, false) . '>' . esc_html($label) . '</option>';
     }
-    echo '</select></label> <button class="button">' . esc_html('Filter') . '</button></form>';
+    echo '</select></label> ';
+    echo '<label>' . esc_html('Cari') . ' <input type="search" name="q" value="' . esc_attr($search) . '" placeholder="' .
+        esc_attr('nama, email, kota, pesan') . '"></label> ';
+    echo '<button class="button">' . esc_html('Filter') . '</button></form>';
 
     echo '<table class="widefat striped lpseo-inquiry-table"><thead><tr>';
-    foreach (['Waktu', 'LP', 'Kota', 'Nama', 'Kontak', 'Status', 'Aksi'] as $column) {
+    foreach (['Waktu', 'LP', 'Kota', 'Bahasa', 'Nama', 'Kontak', 'Status', 'Aksi'] as $column) {
         echo '<th scope="col">' . esc_html($column) . '</th>';
     }
     echo '</tr></thead><tbody>';
     if (!$items) {
-        echo '<tr><td colspan="7">' . esc_html('Belum ada inquiry.') . '</td></tr>';
+        echo '<tr><td colspan="8">' . esc_html('Belum ada inquiry.') . '</td></tr>';
     }
     foreach ($items as $item) {
         $id = (int) $item->ID;
@@ -447,15 +524,21 @@ function lpseo_inquiry_list_page() {
         $phone = (string) get_post_meta($id, '_lpseo_inquiry_phone', true);
         $status = (string) get_post_meta($id, '_lpseo_inquiry_status', true);
         $message = (string) get_post_meta($id, '_lpseo_inquiry_message', true);
+        $language = (string) get_post_meta($id, '_lpseo_inquiry_language', true);
+        if ($language === '') { $language = 'id-ID'; }
+        $detail_url = admin_url('admin.php?page=lpseo-inquiry-detail&id=' . $id);
         echo '<tr>';
         echo '<td>' . esc_html(get_the_time('Y-m-d H:i', $item)) . '</td>';
         echo '<td>' . esc_html((string) get_post_meta($id, '_lpseo_inquiry_lp_title', true)) .
             ' <small>#' . $lp_id . '</small></td>';
         echo '<td>' . esc_html($city !== '' ? $city : '-') . '</td>';
-        echo '<td><strong>' . esc_html($name) . '</strong><br><small>' . esc_html(mb_substr($message, 0, 90)) . '</small></td>';
+        echo '<td>' . esc_html($language === 'en-US' ? 'English' : 'Indonesia') . '</td>';
+        echo '<td><a href="' . esc_url($detail_url) . '"><strong>' . esc_html($name) . '</strong></a><br><small>' .
+            esc_html(mb_substr($message, 0, 90)) . '</small></td>';
         echo '<td>' . esc_html($email) . ($phone !== '' ? '<br>' . esc_html($phone) : '') . '</td>';
         echo '<td>' . esc_html($status) . '</td>';
-        echo '<td><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        echo '<td><a class="button button-small button-primary" href="' . esc_url($detail_url) . '">' . esc_html('Baca') . '</a> ';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline">';
         echo '<input type="hidden" name="action" value="lpseo_inquiry_status">';
         echo '<input type="hidden" name="inquiry_id" value="' . $id . '">';
         wp_nonce_field('lpseo_inquiry_status_' . $id);
@@ -469,7 +552,99 @@ function lpseo_inquiry_list_page() {
     echo '</tbody></table></div>';
 }
 
-/** Update inquiry status from the admin list. */
+/** Read one inquiry in full; viewing a new inquiry marks it as read. */
+function lpseo_inquiry_detail_page() {
+    if (!current_user_can('edit_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    $id = absint($_GET['id'] ?? 0);
+    $item = $id ? get_post($id) : null;
+    if (!$item || $item->post_type !== 'lpseo_inquiry') {
+        wp_die(esc_html('Inquiry tidak ditemukan.'), '', ['response' => 404]);
+    }
+    if (get_post_meta($id, '_lpseo_inquiry_status', true) === 'new') {
+        update_post_meta($id, '_lpseo_inquiry_status', 'read');
+    }
+    $meta = [
+        'lp_id' => (int) get_post_meta($id, '_lpseo_inquiry_lp_id', true),
+        'lp_title' => (string) get_post_meta($id, '_lpseo_inquiry_lp_title', true),
+        'city' => (string) get_post_meta($id, '_lpseo_inquiry_city', true),
+        'name' => (string) get_post_meta($id, '_lpseo_inquiry_name', true),
+        'email' => (string) get_post_meta($id, '_lpseo_inquiry_email', true),
+        'phone' => (string) get_post_meta($id, '_lpseo_inquiry_phone', true),
+        'message' => (string) get_post_meta($id, '_lpseo_inquiry_message', true),
+        'language' => (string) get_post_meta($id, '_lpseo_inquiry_language', true),
+        'ip_hash' => (string) get_post_meta($id, '_lpseo_inquiry_ip_hash', true),
+        'turnstile' => (int) get_post_meta($id, '_lpseo_inquiry_turnstile', true),
+        'status' => (string) get_post_meta($id, '_lpseo_inquiry_status', true),
+    ];
+    if ($meta['language'] === '') { $meta['language'] = 'id-ID'; }
+    $english = $meta['language'] === 'en-US';
+    $status_labels = $english
+        ? ['new' => 'New', 'read' => 'Read', 'replied' => 'Replied']
+        : ['new' => 'Baru', 'read' => 'Dibaca', 'replied' => 'Dibalas'];
+    $lp_url = $meta['lp_id'] > 0 ? get_permalink($meta['lp_id']) : '';
+    $lp_edit = $meta['lp_id'] > 0 ? get_edit_post_link($meta['lp_id'], 'raw') : '';
+
+    echo '<div class="wrap lpseo-admin"><h1>' . esc_html($english ? 'Inquiry detail' : 'Detail inquiry') . ' #' . $id . '</h1>';
+    echo '<p><a href="' . esc_url(admin_url('admin.php?page=lpseo-inquiry')) . '">&larr; ' .
+        esc_html($english ? 'Back to inquiries' : 'Kembali ke daftar inquiry') . '</a></p>';
+    echo '<div class="lpseo-inquiry-detail">';
+    echo '<div class="lpseo-inquiry-detail-main">';
+    echo '<h2>' . esc_html($meta['name']) . '</h2>';
+    echo '<p class="lpseo-inquiry-detail-meta">' . esc_html(get_the_time('Y-m-d H:i', $item)) . ' · ' .
+        esc_html($status_labels[$meta['status']] ?? $meta['status']) . ' · ' .
+        esc_html($english ? 'Language' : 'Bahasa') . ': ' . esc_html($meta['language']) . '</p>';
+    echo '<h3>' . esc_html($english ? 'Message' : 'Pesan') . '</h3>';
+    echo '<div class="lpseo-inquiry-message">' . nl2br(esc_html($meta['message'])) . '</div>';
+    echo '<p><a class="button button-primary" href="' . esc_url('mailto:' . $meta['email'] .
+        '?subject=' . rawurlencode(($english ? 'Re: inquiry from ' : 'Balasan inquiry dari ') . $meta['name'])) . '">' .
+        esc_html($english ? 'Reply by email' : 'Balas via email') . '</a></p>';
+    echo '</div>';
+    echo '<aside class="lpseo-inquiry-detail-side"><h3>' . esc_html($english ? 'Details' : 'Informasi') . '</h3><dl>';
+    $rows = [
+        $english ? 'Landing page' : 'Landing page' => $meta['lp_title'] !== '' ? $meta['lp_title'] : '-',
+        $english ? 'City / IP' : 'Kota / IP' => $meta['city'] !== '' ? $meta['city'] : ($english ? 'not detected' : 'tidak terdeteksi'),
+        'Email' => $meta['email'],
+        $english ? 'Phone' : 'Telepon' => $meta['phone'] !== '' ? $meta['phone'] : '-',
+        'Cloudflare' => $meta['turnstile'] ? ($english ? 'Verified' : 'Terverifikasi') : ($english ? 'Disabled' : 'Nonaktif'),
+        $english ? 'IP record' : 'Catatan IP' => $meta['ip_hash'] !== '' ? substr($meta['ip_hash'], 0, 12) . '…' : '-',
+    ];
+    foreach ($rows as $label => $value) {
+        echo '<dt>' . esc_html($label) . '</dt><dd>' . esc_html($value) . '</dd>';
+    }
+    if ($meta['lp_id'] > 0) {
+        echo '<dt>LP</dt><dd>#' . $meta['lp_id'];
+        if (is_string($lp_edit) && $lp_edit !== '') {
+            echo ' · <a href="' . esc_url($lp_edit) . '">' . esc_html($english ? 'Edit' : 'Edit') . '</a>';
+        }
+        if (is_string($lp_url) && $lp_url !== '') {
+            echo ' · <a href="' . esc_url($lp_url) . '" target="_blank" rel="noopener">' . esc_html($english ? 'View' : 'Lihat') . '</a>';
+        }
+        echo '</dd>';
+    }
+    echo '</dl>';
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+    echo '<input type="hidden" name="action" value="lpseo_inquiry_status">';
+    echo '<input type="hidden" name="inquiry_id" value="' . $id . '">';
+    echo '<input type="hidden" name="lpseo_from" value="detail">';
+    wp_nonce_field('lpseo_inquiry_status_' . $id);
+    echo '<label for="lpseo-detail-status">' . esc_html($english ? 'Status' : 'Status') . '</label> ';
+    echo '<select id="lpseo-detail-status" name="inquiry_new_status">';
+    foreach ($status_labels as $key => $label) {
+        echo '<option value="' . esc_attr($key) . '"' . selected($meta['status'], $key, false) . '>' . esc_html($label) . '</option>';
+    }
+    echo '</select> <button class="button button-primary">' . esc_html($english ? 'Save' : 'Simpan') . '</button></form>';
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" onsubmit="return confirm(\'' .
+        esc_js($english ? 'Delete this inquiry permanently?' : 'Hapus inquiry ini secara permanen?') . '\');">';
+    echo '<input type="hidden" name="action" value="lpseo_inquiry_delete">';
+    echo '<input type="hidden" name="inquiry_id" value="' . $id . '">';
+    wp_nonce_field('lpseo_inquiry_delete_' . $id);
+    echo '<button class="button button-small">' . esc_html($english ? 'Delete inquiry' : 'Hapus inquiry') . '</button></form>';
+    echo '</aside></div></div>';
+}
+
+/** Update inquiry status from the list or detail screen. */
 function lpseo_inquiry_status_action() {
     if (!current_user_can('edit_pages')) {
         wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
@@ -480,10 +655,30 @@ function lpseo_inquiry_status_action() {
     if (in_array($status, ['new', 'read', 'replied'], true)) {
         update_post_meta($id, '_lpseo_inquiry_status', $status);
     }
-    wp_safe_redirect(admin_url('admin.php?page=lpseo-inquiry'));
+    $from = isset($_POST['lpseo_from']) ? sanitize_key((string) $_POST['lpseo_from']) : '';
+    $url = $from === 'detail'
+        ? admin_url('admin.php?page=lpseo-inquiry-detail&id=' . $id)
+        : admin_url('admin.php?page=lpseo-inquiry');
+    wp_safe_redirect($url);
     exit;
 }
 add_action('admin_post_lpseo_inquiry_status', 'lpseo_inquiry_status_action');
+
+/** Delete a single inquiry from the detail screen. */
+function lpseo_inquiry_delete_action() {
+    if (!current_user_can('edit_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    $id = absint($_POST['inquiry_id'] ?? 0);
+    check_admin_referer('lpseo_inquiry_delete_' . $id);
+    $item = $id ? get_post($id) : null;
+    if ($item && $item->post_type === 'lpseo_inquiry') {
+        wp_delete_post($id, true);
+    }
+    wp_safe_redirect(admin_url('admin.php?page=lpseo-inquiry'));
+    exit;
+}
+add_action('admin_post_lpseo_inquiry_delete', 'lpseo_inquiry_delete_action');
 
 /** Toggle the inquiry form for one LP from its workspace. */
 function lpseo_inquiry_toggle_action() {

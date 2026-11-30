@@ -1,9 +1,9 @@
 {
-  "version": "0.4.27",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.27/lp-seo-generator-0.4.27.zip",
+  "version": "0.4.28",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.28/lp-seo-generator-0.4.28.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Semantic keyword &amp; entitas (mis. Solo/Surakarta/Karanganyar/Sragen/Sukoharjo/Wonogiri/Boyolali/Klaten) wajib masuk LP dan artikel pendukung.</li><li>Sticky quick-nav + CTA, pengaturan warna background/teks/aksen global dengan kontras otomatis.</li><li>Form inquiry aman: Cloudflare Turnstile, honeypot, nonce, throttle IP, deteksi LP &amp; kota dari IP/Cloudflare, notifikasi email.</li><li>Daftar LP: hapus satu/semua/terpilih beserta turunan, konfirmasi, tombol Edit/Lihat hasil.</li></ul>"
+  "changelog": "<ul><li>Halaman Inquiry bisa dibaca satu per satu (detail lengkap, auto-tandai dibaca, balas email, ubah status, hapus aman).</li><li>Form inquiry bilingual ID/EN: bahasa mengikuti LP atau dipaksa lewat Pengaturan, dengan teks/form/pesan error yang bisa dikustomisasi per bahasa.</li><li>Filter pencarian inquiry berdasarkan nama, email, kota, pesan, atau LP.</li></ul>"
 }

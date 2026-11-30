@@ -82,11 +82,12 @@ function lpseo_local_extend_document(array $document, array $brief, $language) {
 
 /** Ask the provider to expand a short document to the target length. */
 function lpseo_expand_document_ai(array $document, array $config, array $brief, array $settings, $language) {
+    $terms = lpseo_term_sets($brief, $settings);
     $context = [
         'schema_version' => 1,
         'target_keyword' => $brief['keyword'] ?? '',
-        'semantic_keywords' => $brief['semantic_keywords'] ?? [],
-        'entities' => $brief['entities'] ?? [],
+        'semantic_keywords' => $terms['semantic'],
+        'entities' => $terms['entities'],
         'market' => $brief['market'] ?? '',
         'language' => $language,
         'minimum_words' => LPSEO_MIN_WORDS,
@@ -568,6 +569,119 @@ function lpseo_inject_cta($html, $button) {
     return $html;
 }
 
+/** Split a textarea/comma list into clean terms. */
+function lpseo_parse_terms($value) {
+    if (!is_string($value)) { return []; }
+    $parts = preg_split('/\R|[,;]/u', $value);
+    $out = [];
+    foreach ((is_array($parts) ? $parts : []) as $part) {
+        $part = trim($part);
+        if ($part !== '') { $out[] = $part; }
+    }
+    return array_values(array_unique($out));
+}
+
+/** Semantic keywords + entities for LP and support content. */
+function lpseo_term_sets(array $brief, array $settings) {
+    $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
+    $keyword = $str($brief['keyword'] ?? '');
+    $market = $str($brief['market'] ?? '');
+    $brand = lpseo_brand($brief, $settings);
+
+    $semantic = lpseo_parse_terms($settings['semantic_keywords'] ?? '');
+    $entities = lpseo_parse_terms($settings['entities'] ?? '');
+
+    // Built-in local geo entities: Solo/Surakarta and surrounding areas.
+    $geo_map = [
+        'solo' => ['Surakarta', 'Karanganyar', 'Sragen', 'Sukoharjo', 'Wonogiri', 'Boyolali', 'Klaten'],
+        'surakarta' => ['Solo', 'Karanganyar', 'Sragen', 'Sukoharjo', 'Wonogiri', 'Boyolali', 'Klaten'],
+        'jogja' => ['Yogyakarta', 'Sleman', 'Bantul', 'Kulon Progo', 'Gunung Kidul'],
+        'bandung' => ['Bandung', 'Cimahi', 'Soreang', 'Rancaekek'],
+        'malang' => ['Malang', 'Batu', 'Kepanjen'],
+        'semarang' => ['Semarang', 'Salatiga', 'Demak', 'Kendal'],
+        'surabaya' => ['Surabaya', 'Sidoarjo', 'Gresik'],
+        'balikpapan' => ['Balikpapan', 'Samarinda', 'Penajam'],
+    ];
+    foreach ($geo_map as $key => $areas) {
+        if ($market !== '' && stripos($market, $key) !== false) {
+            $entities = array_merge($entities, $areas);
+            break;
+        }
+        if ($keyword !== '' && stripos($keyword, $key) !== false) {
+            $entities = array_merge($entities, $areas);
+            break;
+        }
+    }
+
+    $core = preg_replace('/\b(jasa|pembuatan|lokal|di|untuk)\b/', ' ', strtolower($keyword));
+    $core = trim(preg_replace('/\s+/', ' ', $core));
+    if (!$semantic) {
+        $semantic = array_values(array_filter(array_unique([
+            $keyword, $market !== '' ? $keyword . ' ' . $market : '', $core !== '' ? 'layanan ' . $core : '',
+            $core !== '' ? $core . ' profesional' : '', $market,
+        ])));
+    }
+    if (!$entities) {
+        $entities = array_values(array_filter(array_unique([$brand, $market, $core !== '' ? ucfirst($core) : ''])));
+    }
+    return [
+        'semantic' => array_slice(array_values(array_unique($semantic)), 0, 14),
+        'entities' => array_slice(array_values(array_unique($entities)), 0, 14),
+    ];
+}
+
+/** Append a compact area/entity block when terms are missing from generated copy. */
+function lpseo_append_terms_section($html, array $terms) {
+    $missing = [];
+    foreach (($terms['entities'] ?? []) as $term) {
+        if (is_string($term) && trim($term) !== '' && stripos((string) $html, $term) === false) {
+            $missing[] = trim($term);
+        }
+    }
+    foreach (($terms['semantic'] ?? []) as $term) {
+        if (is_string($term) && trim($term) !== '' && stripos((string) $html, $term) === false) {
+            $missing[] = trim($term);
+        }
+    }
+    if (!$missing) { return $html; }
+    $section = '<section class="lpseo-section lpseo-section-area" id="lpseo-area"><h2>' .
+        esc_html('Area layanan dan variasi kata kunci') . '</h2><ul class="lpseo-entity-chips">';
+    foreach (array_slice(array_values(array_unique($missing)), 0, 20) as $term) {
+        $section .= '<li>' . esc_html($term) . '</li>';
+    }
+    $section .= '</ul></section>' . "\n";
+    return $html . $section;
+}
+
+/** Blend two #RRGGBB colors; used to keep card surfaces in sync with custom brand colors. */
+function lpseo_mix_hex($first, $second, $percent) {
+    $parse = static function ($hex) {
+        $hex = is_string($hex) ? ltrim($hex, '#') : '';
+        if (!preg_match('/^[0-9a-fA-F]{6}$/', $hex)) { return null; }
+        return [hexdec(substr($hex, 0, 2)), hexdec(substr($hex, 2, 2)), hexdec(substr($hex, 4, 2))];
+    };
+    $a = $parse($first); $b = $parse($second);
+    if (!$a || !$b) { return ''; }
+    $p = max(0, min(1, (float) $percent));
+    $out = [];
+    foreach ([0, 1, 2] as $i) {
+        $out[] = (int) round($a[$i] * (1 - $p) + $b[$i] * $p);
+    }
+    return '#' . strtoupper(vsprintf('%02X%02X%02X', $out));
+}
+
+/** Pick a readable text color for a custom accent/background. */
+function lpseo_readable_ink($hex) {
+    $hex = is_string($hex) ? ltrim($hex, '#') : '';
+    if (!preg_match('/^[0-9a-fA-F]{6}$/', $hex)) { return '#FFFFFF'; }
+    $r = hexdec(substr($hex, 0, 2)) / 255;
+    $g = hexdec(substr($hex, 2, 2)) / 255;
+    $b = hexdec(substr($hex, 4, 2)) / 255;
+    $linear = static function ($c) { return $c <= 0.03928 ? $c / 12.92 : pow(($c + 0.055) / 1.055, 2.4); };
+    $luminance = 0.2126 * $linear($r) + 0.7152 * $linear($g) + 0.0722 * $linear($b);
+    return $luminance > 0.36 ? '#0B1220' : '#FFFFFF';
+}
+
 /** Derive semantic keywords and entities from the brief when the user gives none. */
 function lpseo_seo_terms(array $brief, array $settings) {
     $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
@@ -709,6 +823,7 @@ function lpseo_generate_page(array $brief, array $settings) {
         $html = lpseo_render_sections($doc, array_keys($plan));
         $html = lpseo_inject_price_cards($html, lpseo_price_cards_html($brief + ['type' => $type]));
         $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
+        $html = lpseo_append_terms_section($html, lpseo_term_sets($brief, $settings));
         $GLOBALS['lpseo_last_generation_source'] = 'local';
         return "<!-- wp:html -->\n" . $html . '<!-- /wp:html -->';
     }
@@ -739,7 +854,8 @@ function lpseo_generate_page(array $brief, array $settings) {
         }, $products);
     }
 
-    $seo_terms = lpseo_seo_terms($brief, $settings);
+    $term_sets = lpseo_term_sets($brief, $settings);
+    $seo_terms = ['semantic_keywords' => $term_sets['semantic'], 'entities' => $term_sets['entities']];
     $context = [
         'schema_version' => 1,
         'brand' => lpseo_brand($brief, $settings),
@@ -767,6 +883,8 @@ function lpseo_generate_page(array $brief, array $settings) {
         'objection-handling FAQ, quote request. Use bold benefit-led headings, short paragraphs, many bullets/cards. ' .
         'Never write long essay paragraphs. Total word count across paragraphs+bullets+items must be at least ' . LPSEO_MIN_WORDS . ' words; target ' . (LPSEO_MIN_WORDS + 150) . '. ' .
         'Use the requested framework, language, natural semantic variations, semantic_keywords and entities. ' .
+        'MANDATORY: every semantic_keyword and every entity in the supplied keyword context must appear at least once ' .
+        'in the returned content, ideally in a section about service area / nearby areas. ' .
         'Include the target keyword in the opening paragraph and in one heading. Use at least three distinct FAQ questions and answers. ' .
         'Write locally relevant copy only where the supplied facts support it. Never invent prices, testimonials, certifications, addresses, ' .
         'contact details, Amazon products, or results. Omit unsupported specifics and use a quote request ' .
@@ -794,6 +912,7 @@ function lpseo_generate_page(array $brief, array $settings) {
     $html = lpseo_render_sections($validated, $sections);
     $html = lpseo_inject_price_cards($html, lpseo_price_cards_html($brief + ['type' => $type]));
     $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
+    $html = lpseo_append_terms_section($html, $term_sets);
     $GLOBALS['lpseo_last_generation_source'] = 'ai';
     return "<!-- wp:html -->\n" . $html . '<!-- /wp:html -->';
 }

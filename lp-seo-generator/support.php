@@ -71,7 +71,7 @@ function lpseo_support_validate($document, $title) {
 }
 
 /** Render safe HTML with one brand link in the opening paragraph. */
-function lpseo_support_render(array $article, $brand_url, $brand, $lp_url = '', $lp_keyword = '') {
+function lpseo_support_render(array $article, $brand_url, $brand, $lp_url = '', $lp_keyword = '', array $terms = []) {
     $html = "<!-- wp:html -->\n";
     $html .= '<p>' . esc_html($article['intro']) . '</p>' . "\n";
     // Exactly one contextual link using the LP target keyword as anchor.
@@ -90,6 +90,14 @@ function lpseo_support_render(array $article, $brand_url, $brand, $lp_url = '', 
         }
     }
     $html .= '<h2>' . esc_html('Kesimpulan') . '</h2><p>' . esc_html($article['conclusion']) . '</p>' . "\n";
+    $related = array_values(array_filter(array_merge(
+        isset($terms['entities']) && is_array($terms['entities']) ? $terms['entities'] : [],
+        isset($terms['semantic']) && is_array($terms['semantic']) ? $terms['semantic'] : []
+    ), static function ($term) { return is_string($term) && trim($term) !== ''; }));
+    if ($related) {
+        $html .= '<h2>' . esc_html('Area layanan dan entitas terkait') . '</h2><p>' .
+            esc_html(implode(', ', array_slice(array_values(array_unique($related)), 0, 20))) . '</p>' . "\n";
+    }
     $html .= '<!-- /wp:html -->';
     return $html;
 }
@@ -109,6 +117,7 @@ function lpseo_generate_support_article($lp_id, array $brief, array $settings, a
     }
     $language = ($brief['language'] ?? 'id-ID') === 'en-US' ? 'en-US' : 'id-ID';
     $brand = lpseo_brand($brief, $settings);
+    $terms = lpseo_term_sets($brief, $settings);
     $context = [
         'schema_version' => 1,
         'title' => isset($topic['title']) && is_string($topic['title']) ? $topic['title'] : '',
@@ -119,10 +128,14 @@ function lpseo_generate_support_article($lp_id, array $brief, array $settings, a
         'brand' => $brand,
         'offer_facts' => isset($brief['offer']) && is_string($brief['offer']) ? $brief['offer'] : '',
         'market' => isset($brief['market']) && is_string($brief['market']) ? $brief['market'] : '',
+        'semantic_keywords' => $terms['semantic'],
+        'entities' => $terms['entities'],
     ];
     $prompt = 'Write one support article for the approved landing page. Return only a JSON object with ' .
         'title, intro (string), sections (array of {heading, paragraphs[]}), conclusion (string). ' .
-        'Use the requested language and funnel. Do not invent prices, testimonials, certifications, addresses, ' .
+        'Use the requested language and funnel. Include every supplied semantic keyword and entity at least once ' .
+        'in the article, naturally and only where factually supported. ' .
+        'Do not invent prices, testimonials, certifications, addresses, ' .
         'contact details, or results. Do not add a brand link; the plugin inserts exactly one editorial brand link. ' .
         'Use plain text only. ' . wp_json_encode($context);
     $answer = lpseo_ai_request($config, $prompt);
@@ -141,7 +154,7 @@ function lpseo_generate_support_article($lp_id, array $brief, array $settings, a
         return new WP_Error('lp_not_approved', 'Approval berubah saat artikel dibuat.');
     }
     $brand_url = ($brief['brand_link'] ?? 'landing') === 'root' ? home_url('/') : get_permalink($lp_id);
-    $content = lpseo_support_render($article, $brand_url, $brand, get_permalink((int) $lp_id), (string) ($brief['keyword'] ?? ''));
+    $content = lpseo_support_render($article, $brand_url, $brand, get_permalink((int) $lp_id), (string) ($brief['keyword'] ?? ''), $terms);
     // Support articles are WordPress Posts, not Pages; the LP remains the Page/SILO head.
     $post_id = wp_insert_post(wp_slash([
         'post_type' => 'post', 'post_status' => 'draft',
@@ -230,6 +243,8 @@ function lpseo_generate_topics($lp_id, array $brief, array $settings) {
         'language' => $language,
         'brand' => lpseo_brand($brief, $settings),
         'offer_facts' => isset($brief['offer']) && is_string($brief['offer']) ? $brief['offer'] : '',
+        'semantic_keywords' => lpseo_term_sets($brief, $settings)['semantic'],
+        'entities' => lpseo_term_sets($brief, $settings)['entities'],
     ];
     $prompt = 'You are planning a content SILO around this landing page. The LP target keyword is the SILO head. ' .
         'Propose 3-6 distinct support topic ideas: TOFU (informational), MOFU (comparison/evaluation), BOFU (quote/offer). ' .

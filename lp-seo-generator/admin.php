@@ -27,6 +27,7 @@ function lpseo_fields() {
         'cta' => ['URL CTA manual (dipakai bila sumber URL)', 'url'],
         'pricing_count' => ['Jumlah price card (1–4)', ['1' => '1 kartu', '2' => '2 kartu', '3' => '3 kartu', '4' => '4 kartu']],
         'theme' => ['Tampilan LP', ['' => 'Ikuti pengaturan', 'light' => 'Terang', 'dark' => 'Gelap']],
+        'inquiry_enabled' => ['Form inquiry di LP ini', ['auto' => 'Ikuti pengaturan', '1' => 'Aktif', '0' => 'Nonaktif']],
         'parent_path' => ['Jalur halaman induk (contoh: jasa/website → /jasa/website/solo/)', 'text'],
         'slug' => ['Slug halaman (contoh: solo)', 'text'],
         'image_prompt' => ['Prompt gambar AI khusus LP (opsional)', 'textarea'],
@@ -67,6 +68,7 @@ add_action('admin_menu', function () {
     add_submenu_page('lpseo-dashboard', 'Workspace LP', null, 'edit_pages', 'lpseo-lp', 'lpseo_lp_dashboard_page');
     add_submenu_page('lpseo-dashboard', 'Topik LP', null, 'edit_pages', 'lpseo-topics', 'lpseo_topics_page');
     add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat Landing Page', 'edit_pages', 'lpseo-create', 'lpseo_wizard_page');
+    add_submenu_page('lpseo-dashboard', 'Inquiry masuk', 'Inquiry', 'edit_pages', 'lpseo-inquiry', 'lpseo_inquiry_list_page');
     add_submenu_page('lpseo-dashboard', 'Pengaturan LP SEO', 'Pengaturan', 'manage_options', 'lpseo-settings', 'lpseo_settings_page');
 });
 
@@ -337,7 +339,23 @@ function lpseo_list_pages() {
         delete_transient($notice_key);
         echo '<p role="status" class="lpseo-notice">' . esc_html($notice) . '</p>';
     }
+    $delete_key = 'lpseo_delete_notice_' . get_current_user_id();
+    $delete_notice = get_transient($delete_key);
+    if (is_string($delete_notice)) {
+        delete_transient($delete_key);
+        echo '<p role="status" class="lpseo-notice">' . esc_html($delete_notice) . '</p>';
+    }
     $pages = lpseo_managed_pages();
+    echo '<div class="lpseo-bulkbar">';
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" onsubmit="return confirm(\'' .
+        esc_js('Hapus SEMUA LP beserta turunannya? Tindakan ini permanen.') . '\');">';
+    echo '<input type="hidden" name="action" value="lpseo_delete_lps">';
+    echo '<input type="hidden" name="delete_mode" value="all">';
+    wp_nonce_field('lpseo_delete_lps');
+    echo '<label><input type="checkbox" name="include_children" value="1" checked> ' .
+        esc_html('Hapus juga halaman/artikel turunan & inquiry') . '</label> ';
+    echo '<button type="submit" class="button">' . esc_html('Hapus semua LP') . '</button></form>';
+    echo '</div>';
     if (!$pages) {
         echo '<p>' . esc_html('Belum ada LP. Buat halaman lalu simpan keyword target di panel Landing Page SEO.') . '</p></div>';
         return;
@@ -394,7 +412,19 @@ function lpseo_list_pages() {
         return;
     }
 
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" id="lpseo-bulk-form" onsubmit="return confirm(\'' .
+        esc_js('Hapus LP terpilih beserta turunannya? Tindakan ini permanen.') . '\');">';
+    echo '<input type="hidden" name="action" value="lpseo_delete_lps">';
+    echo '<input type="hidden" name="delete_mode" value="selected">';
+    wp_nonce_field('lpseo_delete_lps');
+    echo '<div class="lpseo-bulk-actions"><label for="lpseo-bulk-action">' . esc_html('Aksi massal') . '</label> ';
+    echo '<select id="lpseo-bulk-action" name="bulk_action"><option value="">' . esc_html('Pilih aksi') . '</option>' .
+        '<option value="delete">' . esc_html('Hapus LP terpilih + turunan') . '</option></select> ';
+    echo '<label><input type="checkbox" name="include_children" value="1" checked> ' .
+        esc_html('Termasuk turunan & inquiry') . '</label> ';
+    echo '<button type="submit" class="button">' . esc_html('Terapkan') . '</button></div>';
     echo '<table class="widefat striped lpseo-table"><thead><tr>' .
+        '<th scope="col"><input type="checkbox" id="lpseo-select-all" aria-label="' . esc_attr('Pilih semua LP') . '"></th>' .
         '<th scope="col">' . esc_html('Landing page') . '</th><th scope="col">' . esc_html('Kategori') . '</th>' .
         '<th scope="col">' . esc_html('Kota') . '</th><th scope="col">' . esc_html('Bahasa') . '</th>' .
         '<th scope="col">' . esc_html('Status WordPress') . '</th><th scope="col">' . esc_html('Review') . '</th>' .
@@ -405,7 +435,9 @@ function lpseo_list_pages() {
         $ready = lpseo_readiness($page->ID);
         $approved = $ready !== '' && is_array($approval) && ($approval['revision'] ?? '') === $ready;
         $status_obj = get_post_status_object($page->post_status);
-        echo '<tr><td><a href="' . esc_url(get_edit_post_link($page->ID, 'raw')) . '">' . esc_html($page->post_title) . '</a>';
+        echo '<tr><td><input type="checkbox" name="lp_ids[]" value="' . (int) $page->ID . '" aria-label="' .
+            esc_attr('Pilih LP ' . $page->post_title) . '"></td><td><a href="' .
+            esc_url(get_edit_post_link($page->ID, 'raw')) . '">' . esc_html($page->post_title) . '</a>';
         $permalink = get_permalink($page->ID);
         if (is_string($permalink) && $permalink !== '') {
             echo ' <a href="' . esc_url($permalink) . '" target="_blank" rel="noopener">' . esc_html('Lihat') . '</a>';
@@ -426,10 +458,81 @@ function lpseo_list_pages() {
         } else {
             $lpseo_tab = 'silo';
         }
-        echo '<td><a class="button button-small button-primary" href="' . esc_url(lpseo_lp_url($page->ID, $lpseo_tab)) . '">' . esc_html('Lanjutkan') . '</a></td></tr>';
+        echo '<td><a class="button button-small button-primary" href="' . esc_url(lpseo_lp_url($page->ID, $lpseo_tab)) . '">' . esc_html('Lanjutkan') . '</a> ';
+        echo '<a class="button button-small" href="' . esc_url(get_edit_post_link($page->ID, 'raw')) . '">' . esc_html('Edit') . '</a> ';
+        if (is_string($permalink) && $permalink !== '') {
+            echo '<a class="button button-small" href="' . esc_url($permalink) . '" target="_blank" rel="noopener">' . esc_html('Lihat hasil') . '</a>';
+        }
+        echo '</td></tr>';
     }
-    echo '</tbody></table></div>';
+    echo '</tbody></table></form>';
+    echo '<script>document.getElementById("lpseo-select-all").addEventListener("change",function(){' .
+        'document.querySelectorAll("#lpseo-bulk-form input[name=\\"lp_ids[]\\"]").forEach(function(c){c.checked=this.checked;},this);' .
+        '});</script>';
+    echo '</div>';
 }
+
+/** Delete one LP and optionally everything attached to it. Returns number of deleted posts. */
+function lpseo_delete_lp($lp_id, $include_children = true) {
+    $lp_id = (int) $lp_id;
+    if ($lp_id < 1 || !get_post($lp_id)) {
+        return 0;
+    }
+    $ids = [$lp_id];
+    if ($include_children) {
+        $child_pages = get_posts([
+            'post_type' => 'page', 'post_status' => 'any', 'post_parent' => $lp_id,
+            'fields' => 'ids', 'numberposts' => -1, 'suppress_filters' => true,
+        ]);
+        $support_posts = get_posts([
+            'post_type' => 'post', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'suppress_filters' => true,
+            'meta_query' => [['key' => '_lpseo_lp_post_id', 'value' => $lp_id, 'compare' => '=', 'type' => 'NUMERIC']],
+        ]);
+        $inquiries = get_posts([
+            'post_type' => 'lpseo_inquiry', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'suppress_filters' => true,
+            'meta_query' => [['key' => '_lpseo_inquiry_lp_id', 'value' => $lp_id, 'compare' => '=', 'type' => 'NUMERIC']],
+        ]);
+        $ids = array_merge($ids, (array) $child_pages, (array) $support_posts, (array) $inquiries);
+    }
+    $deleted = 0;
+    foreach (array_values(array_unique(array_map('intval', $ids))) as $id) {
+        if ($id > 0 && wp_delete_post($id, true)) {
+            $deleted++;
+        }
+    }
+    return $deleted;
+}
+
+/** Bulk / delete-all LP action from the list screen. */
+add_action('admin_post_lpseo_delete_lps', function () {
+    if (!current_user_can('edit_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    check_admin_referer('lpseo_delete_lps');
+    $mode = isset($_POST['delete_mode']) && sanitize_key((string) $_POST['delete_mode']) === 'all' ? 'all' : 'selected';
+    $include_children = !empty($_POST['include_children']);
+    $managed = array_map(static function ($page) { return (int) $page->ID; }, lpseo_managed_pages());
+    if ($mode === 'all') {
+        $ids = $managed;
+    } else {
+        if (sanitize_key((string) ($_POST['bulk_action'] ?? '')) !== 'delete') {
+            wp_safe_redirect(admin_url('admin.php?page=lpseo-pages'));
+            exit;
+        }
+        $submitted = isset($_POST['lp_ids']) && is_array($_POST['lp_ids']) ? array_map('absint', $_POST['lp_ids']) : [];
+        $ids = array_values(array_intersect($managed, $submitted));
+    }
+    $deleted = 0;
+    foreach ($ids as $lp_id) {
+        if (current_user_can('edit_post', $lp_id)) {
+            $deleted += lpseo_delete_lp($lp_id, $include_children);
+        }
+    }
+    set_transient('lpseo_delete_notice_' . get_current_user_id(),
+        $deleted > 0 ? sprintf('Dihapus %d post (LP dan turunannya).', $deleted) : 'Tidak ada LP yang dihapus.', 120);
+    wp_safe_redirect(admin_url('admin.php?page=lpseo-pages'));
+    exit;
+});
 
 /* --------------------------------------------------------------------------
  * Topic dashboard (opened by clicking one LP)
@@ -693,6 +796,37 @@ add_action('admin_init', function () {
         }
         $settings['brand'] = isset($input['brand']) && is_string($input['brand']) ? sanitize_text_field($input['brand']) : '';
         $settings['theme'] = (isset($input['theme']) && $input['theme'] === 'dark') ? 'dark' : 'light';
+        foreach (['bg_color', 'text_color', 'accent_color'] as $color_key) {
+            $settings[$color_key] = isset($input[$color_key]) ? sanitize_hex_color($input[$color_key]) : '';
+        }
+        $settings['semantic_keywords'] = isset($input['semantic_keywords']) && is_string($input['semantic_keywords'])
+            ? sanitize_textarea_field($input['semantic_keywords']) : '';
+        $settings['entities'] = isset($input['entities']) && is_string($input['entities'])
+            ? sanitize_textarea_field($input['entities']) : '';
+        $settings['inquiry_enabled'] = !array_key_exists('inquiry_enabled', $input) ? 1 : (absint($input['inquiry_enabled']) ? 1 : 0);
+        $settings['inquiry_title'] = isset($input['inquiry_title']) && is_string($input['inquiry_title'])
+            ? sanitize_text_field($input['inquiry_title']) : '';
+        $settings['inquiry_fields'] = isset($input['inquiry_fields']) && is_string($input['inquiry_fields'])
+            ? sanitize_textarea_field($input['inquiry_fields']) : '';
+        $settings['inquiry_button_text'] = isset($input['inquiry_button_text']) && is_string($input['inquiry_button_text'])
+            ? sanitize_text_field($input['inquiry_button_text']) : '';
+        $settings['inquiry_success_text'] = isset($input['inquiry_success_text']) && is_string($input['inquiry_success_text'])
+            ? sanitize_textarea_field($input['inquiry_success_text']) : '';
+        $settings['inquiry_notify_email'] = isset($input['inquiry_notify_email']) && is_string($input['inquiry_notify_email'])
+            ? sanitize_email($input['inquiry_notify_email']) : '';
+        $settings['inquiry_rate_limit'] = min(20, max(1, absint($input['inquiry_rate_limit'] ?? 5)));
+        $settings['inquiry_rate_window'] = min(86400, max(60, absint($input['inquiry_rate_window'] ?? 3600)));
+        $geo_provider = isset($input['inquiry_geo_provider']) ? sanitize_key($input['inquiry_geo_provider']) : 'auto';
+        $settings['inquiry_geo_provider'] = in_array($geo_provider, ['auto', 'cloudflare', 'ipapi', 'none'], true) ? $geo_provider : 'auto';
+        $settings['inquiry_trust_cf'] = !empty($input['inquiry_trust_cf']) ? 1 : 0;
+        $settings['turnstile_enabled'] = !empty($input['turnstile_enabled']) ? 1 : 0;
+        $settings['turnstile_site_key'] = isset($input['turnstile_site_key']) && is_string($input['turnstile_site_key'])
+            ? sanitize_text_field($input['turnstile_site_key']) : '';
+        $new_turnstile_secret = isset($input['turnstile_secret_key']) && is_string($input['turnstile_secret_key'])
+            ? sanitize_text_field($input['turnstile_secret_key']) : '';
+        // Blank password field keeps the saved secret; never echo it back.
+        $settings['turnstile_secret_key'] = $new_turnstile_secret ?:
+            (isset($old['turnstile_secret_key']) && is_string($old['turnstile_secret_key']) ? $old['turnstile_secret_key'] : '');
         $settings['schedule_enabled'] = !empty($input['schedule_enabled']) ? 1 : 0;
         $settings['posts_per_day'] = min(4, max(1, absint($input['posts_per_day'] ?? 1)));
         $tag = isset($input['amazon_affiliate_tag']) && is_string($input['amazon_affiliate_tag']) ? sanitize_text_field($input['amazon_affiliate_tag']) : '';
@@ -732,6 +866,26 @@ function lpseo_settings_page() {
     echo '<table class="form-table lpseo-settings-table" role="presentation">';
     $fields = [
         'theme' => ['Tampilan LP default', ['light' => 'Terang (light)', 'dark' => 'Gelap (dark)']],
+        'bg_color' => ['Warna latar LP', 'color'], 'text_color' => ['Warna teks LP', 'color'],
+        'accent_color' => ['Warna aksen / CTA LP', 'color'],
+        'semantic_keywords' => ['Semantic keyword (satu per baris)', 'textarea'],
+        'entities' => ['Entitas keyword / area (satu per baris)', 'textarea'],
+        'inquiry_enabled' => ['Aktifkan form inquiry di semua LP', ['0' => 'Nonaktif', '1' => 'Aktif']],
+        'inquiry_title' => ['Judul form inquiry', 'text'],
+        'inquiry_fields' => ['Field form (name, email, phone, message — satu per baris)', 'textarea'],
+        'inquiry_button_text' => ['Teks tombol kirim inquiry', 'text'],
+        'inquiry_success_text' => ['Pesan sukses inquiry', 'textarea'],
+        'inquiry_notify_email' => ['Email notifikasi inquiry (kosongkan untuk tidak mengirim)', 'text'],
+        'inquiry_rate_limit' => ['Maksimal inquiry per IP per jendela', 'text'],
+        'inquiry_rate_window' => ['Jendela throttle IP (detik)', 'text'],
+        'inquiry_geo_provider' => ['Sumber deteksi kota/IP', [
+            'auto' => 'Otomatis (Cloudflare dulu, lalu IP API)', 'cloudflare' => 'Cloudflare saja',
+            'ipapi' => 'IP API saja', 'none' => 'Nonaktif',
+        ]],
+        'inquiry_trust_cf' => ['Percaya header IP Cloudflare (CF-Connecting-IP)', ['0' => 'Tidak', '1' => 'Ya']],
+        'turnstile_enabled' => ['Cloudflare Turnstile pada form inquiry', ['0' => 'Nonaktif', '1' => 'Aktif']],
+        'turnstile_site_key' => ['Turnstile site key', 'text'],
+        'turnstile_secret_key' => ['Turnstile secret key', 'password'],
         'schedule_enabled' => ['Jadwalkan artikel otomatis', ['0' => 'Tidak (simpan sebagai draf)', '1' => 'Ya (terbit terjadwal)']],
         'posts_per_day' => ['Jumlah post per hari', 'text'],
         'brand' => ['Brand utama (dipakai LP bila brand khusus kosong)', 'text'],
@@ -747,6 +901,15 @@ function lpseo_settings_page() {
         $value = $settings[$key] ?? '';
         if (is_bool($value)) { $value = $value ? '1' : '0'; }
         if (is_int($value) || is_float($value)) { $value = (string) $value; }
+        $color_defaults = ['bg_color' => '#F8FAFC', 'text_color' => '#0F172A', 'accent_color' => '#A16207'];
+        if (isset($color_defaults[$key]) && ($value === '' || !is_string($value))) { $value = $color_defaults[$key]; }
+        $inquiry_defaults = [
+            'inquiry_enabled' => '1', 'inquiry_title' => 'Minta penawaran',
+            'inquiry_fields' => "name\nemail\nphone\nmessage", 'inquiry_button_text' => 'Kirim inquiry',
+            'inquiry_success_text' => 'Pesan Anda sudah kami terima. Kami akan menghubungi Anda melalui kontak yang diberikan.',
+            'inquiry_rate_limit' => '5', 'inquiry_rate_window' => '3600', 'inquiry_geo_provider' => 'auto',
+        ];
+        if (!array_key_exists($key, $settings) && isset($inquiry_defaults[$key])) { $value = $inquiry_defaults[$key]; }
         if ($key === 'brands') {
             $value = implode("\n", isset($settings['brands']) && is_array($settings['brands']) ? $settings['brands'] : []);
         }
@@ -790,6 +953,8 @@ function lpseo_input($group, $key, $definition, $value) {
         echo '</select>';
     } elseif ($type === 'textarea') {
         echo '<textarea class="large-text" rows="5" id="' . $id . '" name="' . $name . '">' . esc_textarea($value) . '</textarea>';
+    } elseif ($type === 'color') {
+        echo '<input type="color" id="' . $id . '" name="' . $name . '" value="' . esc_attr($value !== '' ? $value : '#F8FAFC') . '" class="lpseo-color">';
     } elseif ($type === 'password') {
         echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="password" value="" autocomplete="new-password" spellcheck="false">';
     } elseif ($type === 'url') {

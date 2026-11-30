@@ -23,7 +23,7 @@ function get_post_status($id) { return get_post($id)->post_status; }
 function get_post_meta($id, $key, $single) { return $GLOBALS['meta'][$key] ?? ''; }
 function update_post_meta($id, $key, $value) { $GLOBALS['meta'][$key] = $value; return true; }
 function get_current_user_id() { return 1; }
-function get_option($key, $default) { return []; }
+function get_option($key, $default) { return $GLOBALS['option'][$key] ?? []; }
 function wp_strip_all_tags($value) { return strip_tags($value); }
 function wp_trim_words($text, $num_words = 55, $more = null) { return $text; }
 function sanitize_text_field($value) { return trim((string) $value); }
@@ -33,6 +33,35 @@ function sanitize_textarea_field($value) { return trim((string) $value); }
 function get_post_field($field, $id) { return ''; }
 function get_post_thumbnail_id($id) { return 0; }
 function sanitize_title($value) { return strtolower(str_replace(' ', '-', $value)); }
+function sanitize_key($value) { return strtolower(preg_replace('/[^a-z0-9_\-]/i', '', (string) $value)); }
+function sanitize_email($value) { $v = trim((string) $value); return strpos($v, '@') !== false ? strtolower($v) : ''; }
+function is_email($value) { return filter_var($value, FILTER_VALIDATE_EMAIL) ? $value : false; }
+function absint($value) { return abs((int) $value); }
+function wp_slash($value) { return $value; }
+function wp_hash($value) { return md5((string) $value); }
+function wp_create_nonce($action) { return 'nonce'; }
+function wp_verify_nonce($nonce, $action) { return $nonce === 'nonce' ? 1 : false; }
+function wp_nonce_field($action) { return '<input type="hidden" name="_wpnonce" value="nonce">'; }
+function check_admin_referer($action) { return true; }
+function wp_safe_redirect($url) { $GLOBALS['redirect'] = $url; }
+function wp_enqueue_script(...$args) {}
+function register_post_type(...$args) {}
+function add_shortcode(...$args) {}
+function current_user_can($cap) { return true; }
+function wp_die($message = '') { throw new RuntimeException((string) $message); }
+function admin_url($path = '') { return 'https://example.test/wp-admin/' . ltrim((string) $path, '/'); }
+function home_url($path = '') { return 'https://example.test/' . ltrim((string) $path, '/'); }
+function get_permalink($id = 0) { return 'https://example.test/lp/' . (int) $id . '/'; }
+function get_the_title($id = 0) { return 'LP fixture'; }
+function get_the_time($format, $post = null) { return '2026-11-30 10:00'; }
+function get_posts($args = []) { return $GLOBALS['posts_override'] ?? []; }
+function wp_delete_post($id, $force = false) { $GLOBALS['deleted'][] = (int) $id; return true; }
+function selected($a, $b, $echo = true) { $out = (string) $a === (string) $b ? " selected='selected'" : ''; if ($echo) { echo $out; } return $out; }
+function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
+function set_transient($key, $value, $expire) { $GLOBALS['transients'][$key] = $value; return true; }
+function wp_safe_remote_get($url, $args = []) { return new WP_Error('http', 'offline'); }
+function wp_mail($to, $subject, $message, $headers = []) { $GLOBALS['mail'][] = compact('to', 'subject', 'message', 'headers'); return true; }
+if (!defined('DAY_IN_SECONDS')) { define('DAY_IN_SECONDS', 86400); }
 function get_page_uri($parent) { return 'jasa/website'; }
 function wp_safe_remote_post($url, $request) {
     $GLOBALS['requests']++;
@@ -289,4 +318,47 @@ $long = lpseo_generate_page(['type' => 'service', 'framework' => 'aida', 'langua
     'keyword' => 'jasa seo lokal surabaya', 'market' => 'Surabaya', 'offer' => 'Jasa SEO untuk UMKM'], $settings);
 expect(is_string($long) && str_word_count(strip_tags($long)) >= 1000, 'LP copy has at least 1000 words');
 echo "Long-form LP copy OK\n";
+
+/* v0.4.26: semantic/entity terms and readable custom colors. */
+$geo_terms = lpseo_term_sets(['keyword' => 'jasa seo solo', 'market' => 'Solo'], []);
+foreach (['Surakarta', 'Karanganyar', 'Sragen', 'Sukoharjo', 'Wonogiri', 'Boyolali', 'Klaten'] as $geo) {
+    expect(in_array($geo, $geo_terms['entities'], true), 'Solo geo entity: ' . $geo);
+}
+$geo_html = lpseo_append_terms_section('<section id="a">copy</section>', $geo_terms);
+expect(strpos($geo_html, 'id="lpseo-area"') !== false && strpos($geo_html, 'Karanganyar') !== false, 'Missing terms appended to LP');
+$support_html = lpseo_support_render(['intro' => 'x', 'sections' => [], 'conclusion' => 'y'], '', '', '', '', $geo_terms);
+expect(strpos($support_html, 'Area layanan dan entitas terkait') !== false && strpos($support_html, 'Klaten') !== false, 'Support article carries entities');
+expect(lpseo_readable_ink('#FFFFFF') === '#0B1220' && lpseo_readable_ink('#111111') === '#FFFFFF', 'Accent ink contrast');
+expect(lpseo_mix_hex('#000000', '#FFFFFF', 0.5) === '#808080', 'Color mixing for derived surfaces');
+echo "Semantic entities + custom color contrast OK\n";
+
+/* v0.4.27: inquiry form, Cloudflare detection and hardening helpers. */
+$GLOBALS['option']['lpseo_settings'] = [
+    'turnstile_enabled' => 1, 'turnstile_site_key' => 'site-key', 'turnstile_secret_key' => 'secret-key',
+    'inquiry_trust_cf' => 1, 'inquiry_geo_provider' => 'cloudflare', 'inquiry_enabled' => 1,
+];
+$_SERVER['HTTP_CF_CONNECTING_IP'] = '8.8.8.8';
+$_SERVER['HTTP_CF_IPCITY'] = 'Surakarta';
+expect(lpseo_inquiry_client_ip() === '8.8.8.8', 'Cloudflare IP trusted when enabled');
+expect(lpseo_inquiry_city('8.8.8.8', lpseo_inquiry_ip_hash('8.8.8.8')) === 'Surakarta', 'Cloudflare city detected');
+$inquiry_form = lpseo_inquiry_form_html(74);
+expect(strpos($inquiry_form, 'name="lpseo_lp_id" value="74"') !== false, 'Inquiry form records LP id');
+expect(strpos($inquiry_form, 'cf-turnstile') !== false && strpos($inquiry_form, 'site-key') !== false, 'Turnstile widget rendered');
+expect(strpos($inquiry_form, 'lpseo_website') !== false, 'Honeypot present');
+expect(strpos($inquiry_form, 'required') !== false, 'Required fields marked');
+expect(strpos(lpseo_inquiry_notice('error', 'rate')[1], 'Terlalu banyak') !== false, 'Throttle error message');
+$GLOBALS['option']['lpseo_settings']['turnstile_enabled'] = 0;
+expect(lpseo_inquiry_verify_turnstile('', '') === true, 'Turnstile disabled allows submit');
+unset($_SERVER['HTTP_CF_CONNECTING_IP'], $_SERVER['HTTP_CF_IPCITY']);
+$GLOBALS['option']['lpseo_settings'] = [];
+echo "Inquiry form + Cloudflare hardening OK\n";
+
+/* v0.4.27: LP deletion helper removes the LP and its descendants. */
+$GLOBALS['deleted'] = [];
+$GLOBALS['posts_override'] = [11, 12, 13];
+expect(lpseo_delete_lp(74, true) === 4, 'Delete LP plus descendants');
+expect(in_array(74, $GLOBALS['deleted'], true) && in_array(13, $GLOBALS['deleted'], true), 'Delete includes LP and child');
+$GLOBALS['posts_override'] = [];
+expect(lpseo_delete_lp(0, true) === 0, 'Invalid LP deletion rejected');
+echo "LP bulk delete helper OK\n";
 

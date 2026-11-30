@@ -62,7 +62,7 @@ add_action('admin_post_lpseo_lp_fix_url', function () {
 function lpseo_lp_tabs() {
     return [
         'ringkasan' => 'Ringkasan', 'konten' => 'Konten', 'seo' => 'SEO', 'tampilan' => 'Tampilan',
-        'silo' => 'Topik SILO', 'artikel' => 'Artikel', 'review' => 'Review',
+        'inquiry' => 'Inquiry', 'silo' => 'Topik SILO', 'artikel' => 'Artikel', 'review' => 'Review',
     ];
 }
 
@@ -135,6 +135,35 @@ function lpseo_lp_dashboard_page() {
         if (!empty($settings['image_model'])) {
             echo '<p>' . lpseo_get_action_link_html($post, 'generate_image', 'Generate gambar AI', lpseo_editor_revision($post)) . '</p>';
         }
+    } elseif ($tab === 'inquiry') {
+        echo '<h2>Form inquiry</h2>';
+        $override = isset($brief['inquiry_enabled']) && in_array((string) $brief['inquiry_enabled'], ['auto', '0', '1'], true)
+            ? (string) $brief['inquiry_enabled'] : 'auto';
+        echo '<p class="lpseo-hint">' . esc_html('Aktif/nonaktifkan form pada LP ini. Status-default diatur di Pengaturan. LP dan kota pengirim tercatat otomatis di menu Inquiry.') . '</p>';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        echo '<input type="hidden" name="action" value="lpseo_lp_inquiry_toggle">';
+        echo '<input type="hidden" name="lp_post_id" value="' . (int) $post->ID . '">';
+        wp_nonce_field('lpseo_lp_inquiry_' . $post->ID);
+        echo '<label for="lpseo-inquiry-toggle">' . esc_html('Form inquiry') . '</label> ';
+        echo '<select id="lpseo-inquiry-toggle" name="inquiry_enabled">';
+        foreach (['auto' => 'Ikuti pengaturan', '1' => 'Aktif', '0' => 'Nonaktif'] as $key => $label) {
+            echo '<option value="' . esc_attr($key) . '"' . selected($override, $key, false) . '>' . esc_html($label) . '</option>';
+        }
+        echo '</select> <button class="button button-primary">' . esc_html('Simpan') . '</button></form>';
+        $recent = function_exists('lpseo_inquiry_recent') ? lpseo_inquiry_recent($post->ID, 5) : [];
+        echo '<p><strong>' . esc_html('Inquiry terakhir') . ':</strong> ' .
+            (function_exists('lpseo_inquiry_count') ? (int) lpseo_inquiry_count($post->ID) : 0) . '</p>';
+        if ($recent) {
+            echo '<ul>';
+            foreach ($recent as $inquiry) {
+                echo '<li>' . esc_html(get_the_time('Y-m-d H:i', $inquiry)) . ' — ' .
+                    esc_html((string) get_post_meta($inquiry->ID, '_lpseo_inquiry_name', true)) . ' (' .
+                    esc_html((string) get_post_meta($inquiry->ID, '_lpseo_inquiry_city', true)) . ')</li>';
+            }
+            echo '</ul>';
+        }
+        echo '<p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-inquiry&lp_id=' . $post->ID)) . '">' .
+            esc_html('Lihat semua inquiry LP ini') . '</a></p>';
     } elseif ($tab === 'silo') {
         echo '<h2>Topik SILO</h2>';
         echo '<p class="lpseo-hint">' . esc_html('Ide dibuat AI memakai keyword utama sebagai silo head; topik tidak boleh menduplikasi keyword utama.') . '</p>';

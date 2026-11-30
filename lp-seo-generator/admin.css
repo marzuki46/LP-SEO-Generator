@@ -73,3 +73,6 @@
 .lpseo-lp-panel h2 { margin-top:0; }
 .lpseo-topic-add { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:end; margin:.75rem 0 1rem; }
 .lpseo-topic-add label { display:flex; flex-direction:column; gap:.25rem; font-weight:600; }
+.lpseo-color{width:70px;height:38px;padding:2px;border:1px solid #dcdcde;background:#fff;border-radius:6px;cursor:pointer}
+.lpseo-inquiry-filters{margin:14px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:end}.lpseo-inquiry-filters label{display:grid;gap:4px;font-weight:600}.lpseo-inquiry-table td,.lpseo-inquiry-table th{padding:10px 12px;vertical-align:top}.lpseo-inquiry-table form{display:flex;gap:6px;align-items:center}
+.lpseo-bulkbar{margin:12px 0}.lpseo-bulkbar form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.lpseo-bulk-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0;padding:10px;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.lpseo-bulk-actions label{display:inline-flex;gap:6px;align-items:center;font-weight:600}

@@ -102,4 +102,15 @@ function wp_localize_script(...$args) {}
 function admin_url_placeholder() {}
 function get_edit_post_link($id, $context = 'display') { return admin_url('post.php?post=' . (int) $id . '&action=edit'); }
 function user_can($user, $capability, $object_id = null) { return true; }
+function add_shortcode(...$args) {}
+function register_post_type(...$args) {}
+function wp_create_nonce($action) { return 'nonce'; }
+function wp_verify_nonce($nonce, $action) { return $nonce === 'nonce' ? 1 : false; }
+function wp_hash($value) { return md5((string) $value); }
+function sanitize_email($value) { $v = trim((string) $value); return strpos($v, '@') !== false ? strtolower($v) : ''; }
+function is_email($value) { return filter_var($value, FILTER_VALIDATE_EMAIL) ? $value : false; }
+function wp_mail($to, $subject, $message, $headers = []) { return true; }
+function wp_delete_post($id, $force = false) { return true; }
+function esc_js($value) { return str_replace(["\r", "\n", "'"], ['', '', "\\'"], (string) $value); }
+function get_the_time($format, $post = null) { return gmdate('Y-m-d H:i'); }
 

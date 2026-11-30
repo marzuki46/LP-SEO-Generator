@@ -15,6 +15,34 @@ $lpseo_theme = isset($lpseo_brief['theme']) && in_array($lpseo_brief['theme'], [
     ? $lpseo_brief['theme'] : (($lpseo_settings['theme'] ?? 'light') === 'dark' ? 'dark' : 'light');
 $lpseo_lang = ($lpseo_brief['language'] ?? '') !== '' ? $lpseo_brief['language'] : get_bloginfo('language');
 
+// Optional global brand colors from Settings. Derived surfaces keep contrast consistent.
+$lpseo_css_vars = [];
+$lpseo_bg = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($lpseo_settings['bg_color'] ?? '')) ? (string) $lpseo_settings['bg_color'] : '';
+$lpseo_ink = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($lpseo_settings['text_color'] ?? '')) ? (string) $lpseo_settings['text_color'] : '';
+$lpseo_accent = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($lpseo_settings['accent_color'] ?? '')) ? (string) $lpseo_settings['accent_color'] : '';
+if ($lpseo_bg !== '') {
+    $lpseo_css_vars['--lp-bg'] = $lpseo_bg;
+    $lpseo_css_vars['--lp-surface'] = lpseo_mix_hex($lpseo_bg, '#FFFFFF', 0.35) ?: $lpseo_bg;
+    $lpseo_css_vars['--lp-soft'] = lpseo_mix_hex($lpseo_bg, $lpseo_ink !== '' ? $lpseo_ink : '#0F172A', 0.07) ?: $lpseo_bg;
+}
+if ($lpseo_ink !== '') {
+    $lpseo_css_vars['--lp-ink'] = $lpseo_ink;
+    $lpseo_css_vars['--lp-muted'] = lpseo_mix_hex($lpseo_ink, $lpseo_bg !== '' ? $lpseo_bg : '#FFFFFF', 0.28) ?: $lpseo_ink;
+}
+if ($lpseo_accent !== '') {
+    $lpseo_css_vars['--lp-accent'] = $lpseo_accent;
+    $lpseo_css_vars['--lp-accent-ink'] = lpseo_readable_ink($lpseo_accent);
+    $lpseo_css_vars['--lp-focus'] = $lpseo_accent;
+}
+$lpseo_style_attr = '';
+if ($lpseo_css_vars) {
+    $lpseo_style_parts = [];
+    foreach ($lpseo_css_vars as $lpseo_var => $lpseo_value) {
+        $lpseo_style_parts[] = $lpseo_var . ':' . $lpseo_value;
+    }
+    $lpseo_style_attr = ' style="' . esc_attr(implode(';', $lpseo_style_parts)) . '"';
+}
+
 $lpseo_str = static function ($v) { return is_string($v) ? trim($v) : ''; };
 $lpseo_facts = isset($lpseo_brief['category_facts']) && is_array($lpseo_brief['category_facts']) ? $lpseo_brief['category_facts'] : [];
 $lpseo_offer = $lpseo_str($lpseo_brief['offer'] ?? '');
@@ -66,7 +94,7 @@ if (!$lpseo_seo_plugin) {
 <?php if (!$lpseo_seo_plugin) : ?><title><?php echo esc_html(wp_get_document_title()); ?></title><?php endif; ?>
 <?php wp_head(); ?>
 </head>
-<body <?php body_class('lpseo-document lpseo-theme-' . esc_attr($lpseo_theme)); ?>>
+<body <?php body_class('lpseo-document lpseo-theme-' . esc_attr($lpseo_theme)); ?><?php echo $lpseo_style_attr; ?>>
 <?php wp_body_open(); ?>
 <a class="lpseo-skip" href="#lpseo-main"><?php echo esc_html($lpseo_english ? 'Skip to content' : 'Lewati ke konten'); ?></a>
 <?php while (have_posts()) : the_post(); ?>
@@ -157,6 +185,8 @@ if (!$lpseo_seo_plugin) {
   </section>
   <?php endif; ?>
 
+  <?php echo lpseo_inquiry_form_html(get_the_ID()); ?>
+
   <footer class="lpseo-footer">
     <div><strong><?php echo esc_html($lpseo_brand); ?></strong><p><?php echo esc_html($lpseo_brief['keyword'] ?? ''); ?></p></div>
     <div>
@@ -168,9 +198,16 @@ if (!$lpseo_seo_plugin) {
   </footer>
 </div>
 
-<?php if ($lpseo_cta !== '') : ?>
-<div class="lpseo-sticky"><a class="lpseo-cta" aria-label="<?php echo esc_attr($lpseo_english ? 'Request a quote — sticky mobile bar' : 'Minta penawaran — tombol bawah layar'); ?>" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?></a></div>
-<?php endif; ?>
+<div class="lpseo-sticky" role="region" aria-label="<?php echo esc_attr($lpseo_english ? 'Quick navigation bar' : 'Bilah navigasi cepat'); ?>">
+  <nav class="lpseo-sticky-links" aria-label="<?php echo esc_attr($lpseo_english ? 'Quick section links' : 'Tautan bagian cepat'); ?>">
+    <?php foreach (array_slice($lpseo_links, 0, 4, true) as $lpseo_label => $lpseo_url) : ?>
+      <a href="<?php echo esc_url($lpseo_url); ?>"><?php echo esc_html($lpseo_label); ?></a>
+    <?php endforeach; ?>
+  </nav>
+  <?php if ($lpseo_cta !== '') : ?>
+    <a class="lpseo-cta" aria-label="<?php echo esc_attr($lpseo_english ? 'Request a quote — sticky bar' : 'Minta penawaran — bilah bawah'); ?>" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?></a>
+  <?php endif; ?>
+</div>
 <?php endwhile; ?>
 <?php wp_footer(); ?>
 </body>

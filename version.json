@@ -1,9 +1,9 @@
 {
-  "version": "0.4.20",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.20/lp-seo-generator-0.4.20.zip",
+  "version": "0.4.22",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.22/lp-seo-generator-0.4.22.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Perbaikan kecil: nomor telepon di schema JSON-LD memakai kode negara, metadata dimensi cover otomatis.</li><li>Auto content, link keyword LP, WP-Cron jadwal post, cover, SEO/JSON-LD, dan URL /jasa/&lt;layanan&gt;/&lt;kota&gt;/ tetap tersedia.</li></ul>"
+  "changelog": "<ul><li>Finalisasi v0.4.21: sembunyikan submenu bantu kosong, artikel SILO tampil sebagai single post, LP 1000+ kata terverifikasi.</li></ul>"
 }

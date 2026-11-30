@@ -310,6 +310,8 @@ function lpseo_support_post_link($permalink, $post, $leavename = false) {
     return $permalink;
 }
 add_filter('post_type_link', 'lpseo_support_post_link', 10, 3);
+// Built-in `post` post type uses `post_link`, not `post_type_link`.
+add_filter('post_link', 'lpseo_support_post_link', 10, 3);
 
 /** Resolve our rewrite vars to the actual support Post. */
 function lpseo_support_pre_get_posts($query) {
@@ -328,8 +330,16 @@ function lpseo_support_pre_get_posts($query) {
     if ($found) {
         $query->set('p', (int) $found[0]->ID);
         $query->set('post_type', 'post');
+        $query->set('name', '');
+        $query->set('pagename', '');
         $query->set('lpseo_support_slug', '');
         $query->set('lpseo_lp_id', 0);
+        // is_single()/is_home() are computed in parse_query(), before this hook.
+        // Recompute and clear the blog flag so the theme renders the article.
+        $query->parse_query();
+        $query->is_home = false;
+        $query->is_single = true;
+        $query->is_singular = true;
     }
 }
 add_action('pre_get_posts', 'lpseo_support_pre_get_posts');

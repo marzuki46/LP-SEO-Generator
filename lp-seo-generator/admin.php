@@ -62,9 +62,10 @@ function lpseo_allowed_url_schemes() {
 add_action('admin_menu', function () {
     add_menu_page('LP SEO Generator', 'LP SEO Generator', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard', 'dashicons-layout');
     add_submenu_page('lpseo-dashboard', 'Dashboard', 'Dashboard', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard');
-    add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', 'Daftar Landing Page', 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
-    add_submenu_page('lpseo-dashboard', 'Workspace LP', 'Workspace LP', 'edit_pages', 'lpseo-lp', 'lpseo_lp_dashboard_page');
-    add_submenu_page('lpseo-dashboard', 'Topik LP', 'Topik LP', 'edit_pages', 'lpseo-topics', 'lpseo_topics_page');
+    // Keep the menu to three items. Workspace/Topik/Daftar are opened from a LP row.
+    add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', null, 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
+    add_submenu_page('lpseo-dashboard', 'Workspace LP', null, 'edit_pages', 'lpseo-lp', 'lpseo_lp_dashboard_page');
+    add_submenu_page('lpseo-dashboard', 'Topik LP', null, 'edit_pages', 'lpseo-topics', 'lpseo_topics_page');
     add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat Landing Page', 'edit_pages', 'lpseo-create', 'lpseo_wizard_page');
     add_submenu_page('lpseo-dashboard', 'Pengaturan LP SEO', 'Pengaturan', 'manage_options', 'lpseo-settings', 'lpseo_settings_page');
 });
@@ -92,6 +93,11 @@ add_action('admin_enqueue_scripts', function ($hook) {
             'local' => ' (saran lokal: provider AI belum terkonfigurasi).',
         ],
     ]);
+});
+
+/** Hide helper pages that are opened from a LP row, not from the menu. */
+add_action('admin_head', function () {
+    echo '<style>#adminmenu a[href$="page=lpseo-pages"],#adminmenu a[href$="page=lpseo-lp"],#adminmenu a[href$="page=lpseo-topics"]{display:none!important}</style>';
 });
 
 function lpseo_create_page() {
@@ -410,15 +416,17 @@ function lpseo_list_pages() {
             '<td>' . esc_html($status_obj ? $status_obj->label : $page->post_status) . '</td>' .
             '<td>' . ($approved ? '<span class="lpseo-badge lpseo-badge-ok">' . esc_html('Disetujui') . '</span>' : '<span class="lpseo-badge lpseo-badge-wait">' . esc_html('Menunggu review') . '</span>') . '</td><td>' .
             (lpseo_can_generate_support($page->ID) ? '<span class="lpseo-badge lpseo-badge-ok">' . esc_html('Memenuhi syarat') . '</span>' : '<span class="lpseo-badge lpseo-badge-locked">' . esc_html('Terkunci') . '</span>') . '</td>';
-        $lpseo_rev = lpseo_editor_revision($page);
-        echo '<td><a class="button button-small" href="' . esc_url(lpseo_lp_url($page->ID)) . '">' . esc_html('Buka') . '</a> ';
-        if (($brief['offer'] ?? '') !== '') {
-            echo '<a class="button button-small button-primary" href="' . esc_url(lpseo_action_url($page, 'generate', $lpseo_rev)) . '">' . esc_html('Generate LP') . '</a> ';
+        // One next-step button: the workspace opens on the tab that needs action.
+        if (empty($brief['keyword']) || trim(wp_strip_all_tags((string) $page->post_content)) === '') {
+            $lpseo_tab = 'konten';
+        } elseif (!$approved) {
+            $lpseo_tab = 'review';
+        } elseif (!lpseo_can_generate_support($page->ID)) {
+            $lpseo_tab = 'silo';
+        } else {
+            $lpseo_tab = 'silo';
         }
-        if (!empty($brief['keyword'])) {
-            echo '<a class="button button-small" href="' . esc_url(lpseo_topics_url($page->ID)) . '">' . esc_html('Generate topik') . '</a>';
-        }
-        echo '</td></tr>';
+        echo '<td><a class="button button-small button-primary" href="' . esc_url(lpseo_lp_url($page->ID, $lpseo_tab)) . '">' . esc_html('Lanjutkan') . '</a></td></tr>';
     }
     echo '</tbody></table></div>';
 }
@@ -735,6 +743,8 @@ function lpseo_settings_page() {
     ];
     foreach ($fields as $key => $definition) {
         $value = $settings[$key] ?? '';
+        if (is_bool($value)) { $value = $value ? '1' : '0'; }
+        if (is_int($value) || is_float($value)) { $value = (string) $value; }
         if ($key === 'brands') {
             $value = implode("\n", isset($settings['brands']) && is_array($settings['brands']) ? $settings['brands'] : []);
         }

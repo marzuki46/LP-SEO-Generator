@@ -10,6 +10,7 @@ $lpseo_category = lpseo_category($lpseo_type);
 $lpseo_brand = lpseo_brand($lpseo_brief, $lpseo_settings);
 $lpseo_cta = lpseo_resolve_cta($lpseo_brief, $lpseo_settings);
 $lpseo_cta_rel = $lpseo_type === 'amazon' ? ' rel="sponsored noopener" target="_blank"' : '';
+$lpseo_cover_alt = trim((string) ($lpseo_brief['keyword'] ?? '')) . ($lpseo_brand !== '' ? ' — ' . $lpseo_brand : '');
 $lpseo_theme = isset($lpseo_brief['theme']) && in_array($lpseo_brief['theme'], ['light', 'dark'], true)
     ? $lpseo_brief['theme'] : (($lpseo_settings['theme'] ?? 'light') === 'dark' ? 'dark' : 'light');
 $lpseo_lang = ($lpseo_brief['language'] ?? '') !== '' ? $lpseo_brief['language'] : get_bloginfo('language');
@@ -100,19 +101,19 @@ if (!$lpseo_seo_plugin) {
         <?php if ($lpseo_cta !== '') : ?><span><?php echo $lpseo_icon_chat; ?><?php echo esc_html($lpseo_english ? 'Easy quote request' : 'Mudah minta penawaran'); ?></span><?php endif; ?>
       </div>
       <?php if ($lpseo_cta !== '') : ?>
-        <a class="lpseo-cta" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>>
+        <a class="lpseo-cta" aria-label="<?php echo esc_attr($lpseo_english ? 'Request a quote — main call to action' : 'Minta penawaran — ajakan utama'); ?>" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>>
           <?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?> <?php echo $lpseo_icon_arrow; ?>
         </a>
       <?php endif; ?>
     </div>
-    <?php if (has_post_thumbnail()) { echo wp_kses_post(get_the_post_thumbnail(get_the_ID(), 'large', ['class' => 'lpseo-cover'])); } ?>
+    <?php if (has_post_thumbnail()) { echo wp_kses_post(get_the_post_thumbnail(get_the_ID(), 'large', ['class' => 'lpseo-cover', 'alt' => $lpseo_cover_alt])); } ?>
   </header>
 
   <?php if ($lpseo_scope !== '' || $lpseo_coverage !== '' || $lpseo_process !== '') : ?>
   <section class="lpseo-proof" aria-label="<?php echo esc_attr($lpseo_english ? 'At a glance' : 'Ringkasan layanan'); ?>">
-    <article><?php echo $lpseo_icon_check; ?><div><h3><?php echo esc_html($lpseo_english ? 'Scope' : 'Lingkup'); ?></h3><p><?php echo esc_html($lpseo_scope); ?></p></div></article>
-    <article><?php echo $lpseo_icon_pin; ?><div><h3><?php echo esc_html($lpseo_english ? 'Coverage' : 'Area'); ?></h3><p><?php echo esc_html($lpseo_coverage); ?></p></div></article>
-    <?php if ($lpseo_process !== '') : ?><article><?php echo $lpseo_icon_chat; ?><div><h3><?php echo esc_html($lpseo_english ? 'Process' : 'Proses'); ?></h3><p><?php echo esc_html($lpseo_process); ?></p></div></article><?php endif; ?>
+    <article><?php echo $lpseo_icon_check; ?><div><strong class="lpseo-proof-label"><?php echo esc_html($lpseo_english ? 'Scope' : 'Lingkup'); ?></strong><p><?php echo esc_html($lpseo_scope); ?></p></div></article>
+    <article><?php echo $lpseo_icon_pin; ?><div><strong class="lpseo-proof-label"><?php echo esc_html($lpseo_english ? 'Coverage' : 'Area'); ?></strong><p><?php echo esc_html($lpseo_coverage); ?></p></div></article>
+    <?php if ($lpseo_process !== '') : ?><article><?php echo $lpseo_icon_chat; ?><div><strong class="lpseo-proof-label"><?php echo esc_html($lpseo_english ? 'Process' : 'Proses'); ?></strong><p><?php echo esc_html($lpseo_process); ?></p></div></article><?php endif; ?>
   </section>
   <?php endif; ?>
 
@@ -142,7 +143,7 @@ if (!$lpseo_seo_plugin) {
   <section class="lpseo-final">
     <h2><?php echo esc_html($lpseo_english ? 'Ready to get started?' : 'Siap lanjut?'); ?></h2>
     <p><?php echo esc_html($lpseo_english ? 'Tell us what you need and we will prepare a clear quote.' : 'Ceritakan kebutuhan Anda, kami siapkan penawaran yang jelas.'); ?></p>
-    <a class="lpseo-cta" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>>
+    <a class="lpseo-cta" aria-label="<?php echo esc_attr($lpseo_english ? 'Request a quote — final section' : 'Minta penawaran — bagian akhir'); ?>" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>>
       <?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?> <?php echo $lpseo_icon_arrow; ?>
     </a>
   </section>
@@ -160,7 +161,7 @@ if (!$lpseo_seo_plugin) {
 </div>
 
 <?php if ($lpseo_cta !== '') : ?>
-<div class="lpseo-sticky"><a class="lpseo-cta" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?></a></div>
+<div class="lpseo-sticky"><a class="lpseo-cta" aria-label="<?php echo esc_attr($lpseo_english ? 'Request a quote — sticky mobile bar' : 'Minta penawaran — tombol bawah layar'); ?>" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?></a></div>
 <?php endif; ?>
 <?php endwhile; ?>
 <?php wp_footer(); ?>

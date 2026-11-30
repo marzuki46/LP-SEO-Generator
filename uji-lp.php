@@ -39,10 +39,22 @@ function wp_safe_remote_post($url, $request) {
     $payload = json_decode($request['body'], true);
     $gemini = isset($payload['contents']);
     $prompt = $gemini ? $payload['contents'][0]['parts'][0]['text'] : $payload['messages'][0]['content'];
-    $context = json_decode(substr($prompt, strpos($prompt, '{')), true);
-    $GLOBALS['context'] = $context;
+    // Expansion prompts include an inline schema example before the JSON context.
+    $marker = strpos($prompt, 'CONTEXT_JSON=');
+    $json_part = $marker !== false ? substr($prompt, $marker + strlen('CONTEXT_JSON=')) : substr($prompt, strpos($prompt, '{'));
+    $context = json_decode($json_part, true);
+    if (!is_array($context)) {
+        $context = ['section_instructions' => ['hero' => 'hero', 'contact' => 'contact']];
+    }
+    if ($marker !== false) {
+        $GLOBALS['expand_context'] = $context; // keep main generation context intact
+    } else {
+        $GLOBALS['context'] = $context;
+    }
     $GLOBALS['provider_url'] = $url;
-    $result = array_fill_keys(array_keys($context['section_instructions']), [
+    $mock_sections = isset($context['section_instructions']) && is_array($context['section_instructions'])
+        ? array_keys($context['section_instructions']) : ['hero', 'contact'];
+    $result = array_fill_keys($mock_sections, [
         'heading' => 'Heading', 'paragraphs' => ['<script>unsafe</script>'],
     ]);
     if ($GLOBALS['bad_response']) {
@@ -94,7 +106,7 @@ foreach ($expected as $type => $module) {
 expect(is_wp_error(lpseo_amazon_products('Bad | https://amazon.com.example.org/ | Fact')), 'Reject invalid Amazon host');
 expect(count(lpseo_amazon_products($base['category_facts']['catalog'])) === 2, 'Parse curated Amazon products');
 $brief['category_facts']['catalog'] = '';
-expect(is_wp_error(lpseo_generate_page($brief, $settings)) && $requests === 24, 'Missing catalog blocks API call');
+expect(is_wp_error(lpseo_generate_page($brief, $settings)) && $requests === 48, 'Missing catalog blocks API call');
 $brief['type'] = 'physical';
 unset($brief['category_facts']['care'], $brief['category_facts']['shipping']);
 $optional_plan = lpseo_section_plan($brief);
@@ -264,4 +276,11 @@ expect(isset($sug2['category_fields']['coverage']) && $sug2['category_fields']['
 expect(isset($sug2['category_fields']['process']) && $sug2['category_fields']['process'] !== '', 'Fallback fills process');
 expect(isset($sug2['category_fields']['pricing']) && $sug2['category_fields']['pricing'] !== '', 'Fallback fills pricing');
 echo "v0.4.3 local generation/filled form OK\n";
+
+/* v0.4.21: LP copy must be long-form (min 1000 words). */
+$GLOBALS['bad_response'] = false;
+$long = lpseo_generate_page(['type' => 'service', 'framework' => 'aida', 'language' => 'id-ID', 'provider' => 'gemini',
+    'keyword' => 'jasa seo lokal surabaya', 'market' => 'Surabaya', 'offer' => 'Jasa SEO untuk UMKM'], $settings);
+expect(is_string($long) && str_word_count(strip_tags($long)) >= 1000, 'LP copy has at least 1000 words');
+echo "Long-form LP copy OK\n";
 

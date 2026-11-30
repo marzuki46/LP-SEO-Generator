@@ -75,6 +75,27 @@ function lpseo_generate_image($post_id, array $brief, array $settings) {
         wp_parse_url($base, PHP_URL_PORT) !== null) {
         return new WP_Error('configuration', 'Base URL 9Router tidak valid.');
     }
+    // Validate that the configured model is actually an image model.
+    $models_url = rtrim($settings['router_url'], '/') . '/models/image';
+    $models_response = wp_safe_remote_get($models_url, [
+        'headers' => ['Authorization' => 'Bearer ' . $key, 'Accept' => 'application/json'],
+        'timeout' => 15,
+    ]);
+    if (!is_wp_error($models_response) && (int) wp_remote_retrieve_response_code($models_response) === 200) {
+        $available = json_decode((string) wp_remote_retrieve_body($models_response), true);
+        if (is_array($available)) {
+            $ids = [];
+            foreach (($available['data'] ?? []) as $item) {
+                if (is_array($item) && isset($item['id']) && is_string($item['id'])) {
+                    $ids[] = $item['id'];
+                }
+            }
+            if ($ids && !in_array($model, $ids, true)) {
+                return new WP_Error('image_model', 'Model gambar tidak tersedia. Pilih model dari /v1/models/image.');
+            }
+        }
+    }
+
     $size = isset($settings['image_size']) && is_string($settings['image_size']) && preg_match('/^\d{3,4}x\d{3,4}$/', $settings['image_size'])
         ? $settings['image_size'] : '1024x1024';
     $prompt = lpseo_image_prompt($brief, $settings, lpseo_brand($brief, $settings));

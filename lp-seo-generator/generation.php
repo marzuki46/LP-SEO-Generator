@@ -1,6 +1,115 @@
 <?php
 defined('ABSPATH') || exit;
 
+/** Minimum length of a client-facing LP (words). */
+if (!defined('LPSEO_MIN_WORDS')) {
+    define('LPSEO_MIN_WORDS', 1000);
+}
+
+/** Count words across all paragraphs of a validated document. */
+function lpseo_document_word_count(array $document) {
+    $text = '';
+    foreach ($document as $entry) {
+        if (!is_array($entry) || !isset($entry['paragraphs']) || !is_array($entry['paragraphs'])) {
+            continue;
+        }
+        $text .= ' ' . implode(' ', $entry['paragraphs']);
+    }
+    return str_word_count(strip_tags($text));
+}
+
+/** Extended, non-fabricated copy used when AI output is too short. */
+function lpseo_local_extend_document(array $document, array $brief, $language) {
+    $id = $language !== 'en-US';
+    $keyword = isset($brief['keyword']) && is_string($brief['keyword']) ? trim($brief['keyword']) : 'layanan lokal';
+    $market = isset($brief['market']) && is_string($brief['market']) ? trim($brief['market']) : 'area target';
+    $offer = isset($brief['offer']) && is_string($brief['offer']) ? trim($brief['offer']) : '';
+    $brand = isset($brief['brand']) && is_string($brief['brand']) ? trim($brief['brand']) : '';
+
+    $bank = $id ? [
+        'Dalam praktiknya, kebutuhan pembaca yang mencari ' . $keyword . ' biasanya bermuara pada kejelasan ruang lingkup, estimasi kerja, dan cara meminta penawaran. Halaman ini merangkum ketiganya sehingga pengunjung di ' . $market . ' tidak perlu menebak-nebak apa yang akan mereka dapatkan.',
+        'Ruang lingkup kerja disusun dari data brief yang diberikan, bukan dari asumsi. Setiap bagian menjelaskan apa yang dikerjakan, hasil apa yang diharapkan, dan bagaimana pembaca dapat mengambil langkah berikutnya melalui tombol penawaran.',
+        'Untuk pembaca di ' . $market . ', relevansi lokal menjadi hal utama. Informasi kota, area layanan, dan konteks pasar disertakan sepanjang didukung oleh brief. Data yang belum tersedia sengaja tidak ditambahkan agar tidak menyesatkan.',
+        'Proses kerja umumnya dimulai dari diskusi kebutuhan, dilanjutkan penyusunan struktur, produksi konten, review, revisi, dan penyerahan. Tahapan ini membantu pembaca memahami urutan kerja dan menyiapkan materi yang diperlukan sebelum menyetujui penawaran.',
+        'Manfaat utama dari layanan ini adalah kejelasan. Pembaca dapat mengetahui cakupan pekerjaan, bentuk hasil, serta jalur komunikasi tanpa harus membaca banyak halaman terpisah. Kejelasan ini mengurangi salah paham di awal kerja sama.',
+        'Harga tidak ditampilkan apabila data harga tidak tersedia. Sebagai gantinya, halaman mengarahkan pembaca pada permintaan penawaran sehingga angka yang diberikan benar-benar sesuai dengan kondisi proyek dan kebutuhan masing-masing.',
+        'Bagian tanya jawab merangkum pertanyaan yang paling sering muncul: kesesuaian layanan, cakupan area, cara memesan, dan dasar penawaran. Jawaban disusun ringkas dan tidak menambahkan klaim yang tidak ada dalam data yang diberikan.',
+        'Sebelum memutuskan, pembaca sebaiknya menyiapkan ringkasan kebutuhan, target area, dan tautan atau referensi yang relevan. Materi tersebut membuat proses penawaran lebih cepat dan membantu tim menilai kebutuhan secara tepat.',
+        'Konten halaman ini ditulis untuk membantu pengambilan keputusan, bukan sekadar menampilkan kata kunci. Variasi istilah digunakan secara alami agar pembaca manusia dan mesin pencari memahami topik yang sama tanpa pengulangan berlebihan.',
+        'Jika Anda memerlukan penjelasan lebih lanjut tentang ' . $keyword . ', gunakan tombol penawaran yang tersedia. Tim akan menanggapi berdasarkan data yang Anda kirim dan memberikan langkah berikutnya yang jelas.',
+    ] : [
+        'In practice, people searching for ' . $keyword . ' usually want three things: a clear scope, a realistic process, and a simple way to request a quote. This page brings those points together for readers in ' . $market . '.',
+        'The scope is built from the supplied brief rather than assumptions. Each section explains what is done, which outcome is expected, and how the reader can take the next step through the quote button.',
+        'For readers in ' . $market . ', local relevance matters. City, service area, and market context are included only when the brief supports them, so the page stays accurate and useful.',
+        'The usual process starts with a needs discussion, followed by structure, production, review, revision, and handover. This sequence helps readers prepare the right materials before approving any proposal.',
+        'The main benefit of this service is clarity. Readers can see the scope, expected deliverables, and communication path without opening several separate pages, which reduces misunderstandings early in the engagement.',
+        'Pricing is not shown when price data is unavailable. Instead, the page directs readers to request a quote so the figure reflects the actual project conditions and requirements.',
+        'The FAQ section covers the most common questions: service fit, service area, ordering steps, and the basis of the quote. Answers stay concise and avoid claims that are not present in the supplied data.',
+        'Before deciding, readers should prepare a short summary of their needs, target area, and any relevant references. That material makes the quoting process faster and helps the team assess the request accurately.',
+        'This page is written to support decisions, not to repeat a keyword. Natural semantic variations help both readers and search engines understand the same topic without unnecessary repetition.',
+        'If you need more detail about ' . $keyword . ', use the quote button on this page. The team will respond based on the information you provide and outline a clear next step.',
+    ];
+
+    $sections = array_keys($document);
+    $round = 0;
+    while (lpseo_document_word_count($document) < LPSEO_MIN_WORDS + 40 && $round < 30) {
+        foreach ($sections as $section) {
+            if (!isset($document[$section]['paragraphs']) || !is_array($document[$section]['paragraphs'])) {
+                continue;
+            }
+            $line = $bank[($round + count($document[$section]['paragraphs'])) % count($bank)];
+            $document[$section]['paragraphs'][] = $line;
+            if (lpseo_document_word_count($document) >= LPSEO_MIN_WORDS + 40) {
+                break 2;
+            }
+        }
+        $round++;
+    }
+    return $document;
+}
+
+/** Ask the provider to expand a short document to the target length. */
+function lpseo_expand_document_ai(array $document, array $config, array $brief, array $settings, $language) {
+    $context = [
+        'schema_version' => 1,
+        'target_keyword' => $brief['keyword'] ?? '',
+        'semantic_keywords' => $brief['semantic_keywords'] ?? [],
+        'entities' => $brief['entities'] ?? [],
+        'market' => $brief['market'] ?? '',
+        'language' => $language,
+        'minimum_words' => LPSEO_MIN_WORDS,
+        'current_document' => $document,
+    ];
+    $prompt = 'Rewrite and expand the supplied landing-page document so the total word count of all paragraph text is at least ' .
+        LPSEO_MIN_WORDS . ' words (target ' . (LPSEO_MIN_WORDS + 150) . '). Keep every requested section key and return only a JSON object ' .
+        'with the same structure: {section:{heading,paragraphs[]}}. Use the supplied semantic keywords and entities naturally, ' .
+        'at least once each across the whole page. Write useful, specific, human copy for a local customer. ' .
+        'Do not invent prices, testimonials, certifications, addresses, contact details, or results. ' .
+        'Keep the requested language. Plain text only. CONTEXT_JSON=' . wp_json_encode($context);
+    $answer = lpseo_ai_request($config, $prompt);
+    if (is_wp_error($answer)) {
+        return $answer;
+    }
+    $decoded = lpseo_decode_json_object($answer);
+    if (is_wp_error($decoded)) {
+        return $decoded;
+    }
+    $sections = array_keys($document);
+    return lpseo_schema_validate($decoded, $sections);
+}
+
+/** Guarantee a long-form document: AI expansion first, deterministic copy as fallback. */
+function lpseo_ensure_longform(array $document, array $config, array $brief, array $settings, $language) {
+    if (lpseo_document_word_count($document) >= LPSEO_MIN_WORDS) {
+        return $document;
+    }
+    $expanded = lpseo_expand_document_ai($document, $config, $brief, $settings, $language);
+    if (!is_wp_error($expanded) && lpseo_document_word_count($expanded) >= LPSEO_MIN_WORDS) {
+        return $expanded;
+    }
+    return lpseo_local_extend_document($document, $brief, $language);
+}
+
 /*
  * LP SEO Generator — generation pipeline.
  *
@@ -294,7 +403,7 @@ function lpseo_cta_html(array $brief, array $settings = []) {
     $category = lpseo_category(is_string($type) ? $type : 'service');
     $label = $category['cta'][$language === 'en-US' ? 1 : 0];
     $rel = $type === 'amazon' ? ' rel="sponsored noopener" target="_blank"' : '';
-    return '<p class="lpseo-cta-wrap"><a class="lpseo-cta"' . $rel . ' href="' . esc_url($cta) . '">' . esc_html($label) . '</a></p>';
+    return '<p class="lpseo-cta-wrap"><a class="lpseo-cta" aria-label="' . esc_attr($label . ' — penawaran') . '"' . $rel . ' href="' . esc_url($cta) . '">' . esc_html($label) . '</a></p>';
 }
 
 /** Price card data (1-4) supplied by the user; prices are never invented. */
@@ -388,6 +497,29 @@ function lpseo_inject_cta($html, $button) {
     return $html;
 }
 
+/** Derive semantic keywords and entities from the brief when the user gives none. */
+function lpseo_seo_terms(array $brief, array $settings) {
+    $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
+    $keyword = $str($brief['keyword'] ?? '');
+    $market = $str($brief['market'] ?? '');
+    $brand = lpseo_brand($brief, $settings);
+    $type = $str($brief['type'] ?? 'service');
+    $semantic = [];
+    foreach (['jasa', 'pembuatan', 'lokal', 'di', 'untuk', 'seo', 'website'] as $stop) {
+        $keyword = preg_replace('/\b' . preg_quote($stop, '/') . '\b/', ' ', $keyword);
+    }
+    $core = trim(preg_replace('/\s+/', ' ', $keyword));
+    if ($core !== '') {
+        $semantic[] = $core;
+        $semantic[] = $core . ' ' . $market;
+        $semantic[] = 'layanan ' . $core;
+    }
+    if ($market !== '') { $semantic[] = $market; }
+    $semantic = array_values(array_unique(array_filter($semantic)));
+    $entities = array_values(array_unique(array_filter([$brand, $market, ucfirst($core)])));
+    return ['semantic_keywords' => $semantic, 'entities' => $entities];
+}
+
 /** Deterministic local draft when no AI provider is configured/available. */
 function lpseo_generate_local_document(array $brief, array $plan, array $facts, $language, $settings) {
     $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
@@ -474,6 +606,7 @@ function lpseo_generate_page(array $brief, array $settings) {
         $plan = lpseo_section_plan($brief + ['type' => $type, 'framework' => $framework]);
         $facts = isset($brief['category_facts']) && is_array($brief['category_facts']) ? $brief['category_facts'] : [];
         $doc = lpseo_generate_local_document($brief, $plan, $facts, $language, $settings);
+        $doc = lpseo_local_extend_document($doc, $brief, $language);
         $html = lpseo_render_sections($doc, array_keys($plan));
         $html = lpseo_inject_price_cards($html, lpseo_price_cards_html($brief + ['type' => $type]));
         $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
@@ -507,6 +640,7 @@ function lpseo_generate_page(array $brief, array $settings) {
         }, $products);
     }
 
+    $seo_terms = lpseo_seo_terms($brief, $settings);
     $context = [
         'schema_version' => 1,
         'brand' => lpseo_brand($brief, $settings),
@@ -520,12 +654,18 @@ function lpseo_generate_page(array $brief, array $settings) {
         'section_instructions' => $plan,
         'category_facts' => $facts,
         'price_cards' => lpseo_price_cards_data($brief),
+        'semantic_keywords' => isset($brief['semantic_keywords']) && is_array($brief['semantic_keywords']) && $brief['semantic_keywords']
+            ? $brief['semantic_keywords'] : $seo_terms['semantic_keywords'],
+        'entities' => isset($brief['entities']) && is_array($brief['entities']) && $brief['entities']
+            ? $brief['entities'] : $seo_terms['entities'],
         'date' => wp_date('Y-m-d'),
     ];
-    $prompt = 'Write one landing page for the supplied brief. Return only a JSON object with ' .
+    $prompt = 'Write a complete, compelling, long-form landing page for the supplied brief. Return only a JSON object with ' .
         'each requested section key mapped to an object containing heading (string) and paragraphs (array of strings). ' .
-        'Use the requested framework, language and natural semantic variations. Write locally relevant copy only ' .
-        'where the supplied facts support it. Never invent prices, testimonials, certifications, addresses, ' .
+        'The total word count across all paragraphs must be at least ' . LPSEO_MIN_WORDS . ' words; target ' . (LPSEO_MIN_WORDS + 150) . '. ' .
+        'Use the requested framework, language, natural semantic variations, semantic_keywords and entities. ' .
+        'Include the target keyword in the opening paragraph and in one heading. Use at least three distinct FAQ questions and answers. ' .
+        'Write locally relevant copy only where the supplied facts support it. Never invent prices, testimonials, certifications, addresses, ' .
         'contact details, Amazon products, or results. Omit unsupported specifics and use a quote request ' .
         'when prices are unavailable. If price_cards are supplied, write the pricing section around exactly those ' .
         'packages; never change or add a price. Use plain text in all fields. ' . wp_json_encode($context);
@@ -540,6 +680,10 @@ function lpseo_generate_page(array $brief, array $settings) {
     }
     $sections = array_keys($plan);
     $validated = lpseo_schema_validate($document, $sections);
+    if (is_wp_error($validated)) {
+        return $validated;
+    }
+    $validated = lpseo_ensure_longform($validated, $config, $brief, $settings, $language);
     if (is_wp_error($validated)) {
         return $validated;
     }

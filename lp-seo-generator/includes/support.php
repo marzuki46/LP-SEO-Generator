@@ -6,19 +6,6 @@
  */
 defined('ABSPATH') || exit;
 
-/** Support articles inherit the LP design system instead of the blog default. */
-add_filter('template_include', function ($template) {
-    if (!is_singular('post')) {
-        return $template;
-    }
-    $post_id = get_queried_object_id();
-    if (!$post_id || !(int) get_post_meta($post_id, '_lpseo_lp_post_id', true)) {
-        return $template;
-    }
-    wp_enqueue_style('lpseo-page', plugins_url('page.css', __FILE__), [], LPSEO_VERSION);
-    return __DIR__ . '/support-template.php';
-}, 98);
-
 /** Topic plan TOFU / MOFU / BOFU for one LP. */
 function lpseo_support_topics(array $brief, $post_id = 0) {
     if ($post_id) {
@@ -84,13 +71,15 @@ function lpseo_support_validate($document, $title) {
 }
 
 /** Render safe HTML with one brand link in the opening paragraph. */
-function lpseo_support_render(array $article, $brand_url, $brand, $lp_url = '', $lp_keyword = '', array $terms = []) {
+function lpseo_support_render(array $article, $brand_url, $brand, $lp_url = '', $lp_keyword = '', array $terms = [], $anchor_index = 0) {
     $html = "<!-- wp:html -->\n";
     $html .= '<p>' . esc_html($article['intro']) . '</p>' . "\n";
     // Exactly one contextual link using the LP target keyword as anchor.
     if ($lp_keyword !== '' && $lp_url !== '') {
+        $anchor = class_exists('LPSEO\\Support\\SupportService')
+            ? \LPSEO\Support\SupportService::anchor($lp_keyword, $brand, $anchor_index) : $lp_keyword;
         $html .= '<p>' . esc_html__('Lihat panduan lengkap: ', 'lp-seo-generator') .
-            '<a href="' . esc_url($lp_url) . '">' . esc_html($lp_keyword) . '</a>.</p>' . "\n";
+            '<a href="' . esc_url($lp_url) . '">' . esc_html($anchor) . '</a>.</p>' . "\n";
     }
     if ($brand !== '' && is_string($brand_url) && $brand_url !== '') {
         $html .= '<p>' . esc_html__('Artikel ini disiapkan oleh ', 'lp-seo-generator') .
@@ -170,7 +159,13 @@ function lpseo_generate_support_article($lp_id, array $brief, array $settings, a
         return new WP_Error('lp_not_approved', 'Approval berubah saat artikel dibuat.');
     }
     $brand_url = ($brief['brand_link'] ?? 'landing') === 'root' ? home_url('/') : get_permalink($lp_id);
-    $content = lpseo_support_render($article, $brand_url, $brand, get_permalink((int) $lp_id), (string) ($brief['keyword'] ?? ''), $terms);
+    $existing_support = get_posts([
+        'post_type' => 'post', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids',
+        'meta_query' => [['key' => '_lpseo_lp_post_id', 'value' => (int) $lp_id, 'compare' => '=', 'type' => 'NUMERIC']],
+        'suppress_filters' => true,
+    ]);
+    $anchor_index = count((array) $existing_support);
+    $content = lpseo_support_render($article, $brand_url, $brand, get_permalink((int) $lp_id), (string) ($brief['keyword'] ?? ''), $terms, $anchor_index);
     // Support articles are WordPress Posts, not Pages; the LP remains the Page/SILO head.
     $post_id = wp_insert_post(wp_slash([
         'post_type' => 'post', 'post_status' => 'draft',
@@ -280,7 +275,17 @@ function lpseo_generate_topics($lp_id, array $brief, array $settings) {
         return $document;
     }
     $primary = isset($brief['keyword']) && is_string($brief['keyword']) ? $brief['keyword'] : '';
-    return lpseo_topics_validate($document, $primary);
+    $topics = lpseo_topics_validate($document, $primary);
+    if (!is_wp_error($topics) && class_exists('LPSEO\\Support\\SupportService')) {
+        foreach ($topics as &$topic) {
+            $topic['title'] = \LPSEO\Support\SupportService::localAngle(
+                (string) ($brief['market'] ?? ''), (string) ($topic['title'] ?? ''), $language);
+            $topic['angle'] = \LPSEO\Support\SupportService::localAngle(
+                (string) ($brief['market'] ?? ''), (string) ($topic['angle'] ?? ''), $language);
+        }
+        unset($topic);
+    }
+    return $topics;
 }
 
 /* --------------------------------------------------------------------------

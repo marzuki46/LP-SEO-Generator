@@ -15,6 +15,11 @@ function lpseo_fields() {
         'lp_outline' => ['Outline LP (dibuat sebelum konten; satu per baris)', 'textarea'],
         'support_outline' => ['Outline artikel pendukung (dibuat sebelum konten; satu per baris)', 'textarea'],
         'market' => ['Kota atau pasar target', 'text'],
+        'local_area' => ['Fakta lokal — area/kawasan layanan', 'text', 'Contoh: Surakarta, Karanganyar, Sragen'],
+        'local_business_type' => ['Fakta lokal — jenis usaha yang dilayani', 'text', 'Contoh: UMKM kuliner dan ritel'],
+        'local_case' => ['Fakta lokal — kasus/portofolio nyata', 'textarea', 'Contoh: Membuat website untuk kafe di Solo'],
+        'local_price' => ['Fakta lokal — kisaran harga', 'text', 'Isi hanya jika harga memang disepakati'],
+        'local_contact' => ['Fakta lokal — kontak/alamat', 'text', 'Isi hanya jika boleh dipublikasikan'],
         'brand' => ['Nama brand khusus LP', 'text'],
         'offer' => ['Brief penawaran dan fakta yang dapat diverifikasi', 'textarea'],
         'type' => ['Jenis penawaran', [
@@ -86,9 +91,9 @@ add_action('admin_enqueue_scripts', function ($hook) {
     if (!$is_lpseo && !$is_page_editor) {
         return;
     }
-    wp_enqueue_style('lpseo-admin', plugins_url('admin.css', __FILE__), [], LPSEO_VERSION);
+    wp_enqueue_style('lpseo-admin', \LPSEO\Plugin::asset('css/admin.css'), [], LPSEO_VERSION);
     // "Generate" button on the brief form -> AI suggestions to fill empty fields.
-    wp_enqueue_script('lpseo-admin-js', plugins_url('admin.js', __FILE__), [], LPSEO_VERSION, true);
+    wp_enqueue_script('lpseo-admin-js', \LPSEO\Plugin::asset('js/admin.js'), [], LPSEO_VERSION, true);
     wp_localize_script('lpseo-admin-js', 'lpseoAdmin', [
         'ajaxUrl' => admin_url('admin-ajax.php'),
         'nonce' => wp_create_nonce('lpseo_suggest'),
@@ -962,9 +967,8 @@ function lpseo_settings_page() {
         $keyword_prompt_default = "You are the keyword strategist for a local SEO landing page. From TARGET_KEYWORD and MARKET, produce:\n" .
             "1) semantic_keywords: 8-12 buyer-intent variants (cara memilih, biaya, checklist, untuk UMKM, terbaik) without duplicates;\n" .
             "2) entities: brand, city and nearby areas, service category;\n" .
-            "3) lp_outline: promise -> offer -> proof/process -> pricing -> FAQ -> next step;\n" .
-            "4) support_outline: TOFU, MOFU, BOFU topics that never reuse the primary keyword.\n" .
-            "Return JSON: {\"semantic_keywords\":[],\"entities\":[],\"lp_outline\":[],\"support_outline\":[]}.\n" .
+            "LP and support outlines are generated locally from the validated section plan; do not return them.\n" .
+            "Return JSON: {\"semantic_keywords\":[],\"entities\":[]}.\n" .
             "Never invent prices, testimonials, certifications or addresses. Use the LP language.";
         $inquiry_defaults = [
             'keyword_prompt' => $keyword_prompt_default,
@@ -1251,6 +1255,9 @@ function lpseo_ensure_parent_page($path, $parent_id = 0) {
         ]);
         $found = 0;
         foreach ($siblings as $candidate) {
+            // Never adopt a generated LP as a structural parent: that would nest
+            // the new LP under another LP and produce ?page_id=... URLs.
+            if (get_post_meta($candidate->ID, '_lpseo_brief', true)) { continue; }
             $candidate_title = strtolower(trim((string) $candidate->post_title));
             $candidate_slug = strtolower(trim((string) $candidate->post_name));
             if ($candidate_title === strtolower($label) || preg_match('/^' . preg_quote($slug, '/') . '(?:-\d+)?$/', $candidate_slug)) {
@@ -1283,8 +1290,16 @@ function lpseo_apply_url_structure($post_id, array $brief) {
         return;
     }
     $type = isset($brief['type']) && is_string($brief['type']) ? $brief['type'] : 'service';
-    $parent_path = isset($brief['parent_path']) && is_string($brief['parent_path']) ? trim($brief['parent_path']) : '';
+    $parent_path = isset($brief['parent_path']) && is_string($brief['parent_path']) ? trim($brief['parent_path'], '/') : '';
     $slug = isset($brief['slug']) && is_string($brief['slug']) ? trim($brief['slug']) : '';
+    // Strip a trailing market segment: the market is the LP slug, not a parent.
+    $market_slug = isset($brief['market']) && is_string($brief['market']) && trim($brief['market']) !== ''
+        ? sanitize_title($brief['market']) : '';
+    if ($parent_path !== '' && $market_slug !== '') {
+        $parts = array_values(array_filter(explode('/', $parent_path), 'strlen'));
+        if (end($parts) === $market_slug) { array_pop($parts); }
+        $parent_path = implode('/', $parts);
+    }
     // Defaults for a service LP: /jasa/website/<market>/
     if ($parent_path === '' && function_exists('lpseo_derive_parent_path')) {
         $parent_path = lpseo_derive_parent_path($brief['keyword'] ?? '', $brief['market'] ?? '', $type);

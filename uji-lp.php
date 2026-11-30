@@ -300,7 +300,8 @@ $local = lpseo_generate_page([
     'offer' => 'Buat website usaha lokal', 'brand' => 'Marzuki Studio',
     'category_facts' => ['coverage' => 'Surakarta', 'process' => 'Diskusi, desain, terbit'],
 ], []);
-expect(is_string($local) && strpos($local, 'id="lpseo-hero"') !== false && strpos($local, 'Buat website usaha lokal') !== false, 'Local LP draft has content');
+expect(is_string($local) && strpos($local, 'id="lpseo-service"') !== false && strpos($local, 'Buat website usaha lokal') !== false, 'Local LP draft has content');
+expect(strpos($local, 'id="lpseo-hero"') === false, 'Template owns the single hero');
 expect(isset($GLOBALS['lpseo_last_generation_source']) && $GLOBALS['lpseo_last_generation_source'] === 'local', 'Local generation marked');
 $sug2 = lpseo_suggest_fallback([
     'type' => 'service', 'framework' => 'aida', 'language' => 'id-ID',
@@ -312,12 +313,14 @@ expect(isset($sug2['category_fields']['process']) && $sug2['category_fields']['p
 expect(isset($sug2['category_fields']['pricing']) && $sug2['category_fields']['pricing'] !== '', 'Fallback fills pricing');
 echo "v0.4.3 local generation/filled form OK\n";
 
-/* v0.4.21: LP copy must be long-form (min 1000 words). */
+/* v0.5.0: concise LP copy with a quality gate, not a 1000-word article. */
 $GLOBALS['bad_response'] = false;
 $long = lpseo_generate_page(['type' => 'service', 'framework' => 'aida', 'language' => 'id-ID', 'provider' => 'gemini',
     'keyword' => 'jasa seo lokal surabaya', 'market' => 'Surabaya', 'offer' => 'Jasa SEO untuk UMKM'], $settings);
-expect(is_string($long) && str_word_count(strip_tags($long)) >= 1000, 'LP copy has at least 1000 words');
-echo "Long-form LP copy OK\n";
+$long_words = is_string($long) ? str_word_count(strip_tags($long)) : 0;
+expect(is_string($long) && $long_words >= 440 && $long_words <= 900, 'LP copy is concise (' . $long_words . ' words)');
+expect(strpos((string) $long, 'Dalam praktiknya') === false, 'No article-style boilerplate');
+echo "Concise LP copy OK\n";
 
 /* v0.4.26: semantic/entity terms and readable custom colors. */
 $geo_terms = lpseo_term_sets(['keyword' => 'jasa seo solo', 'market' => 'Solo'], []);
@@ -389,4 +392,24 @@ $suggestion = lpseo_suggest_fallback(['keyword' => 'jasa seo solo', 'market' => 
 expect(strpos($suggestion['semantic_keywords'], 'cara memilih') !== false, 'Suggestion fills semantic keywords');
 expect(strpos($suggestion['lp_outline'], 'Janji nilai') !== false, 'Suggestion fills LP outline');
 echo "Keyword intelligence + outline OK\n";
+
+/* v0.4.31: parent path must not include the market slug. */
+expect(lpseo_derive_parent_path('jasa pembuatan website Malang', 'Malang') === 'jasa/website',
+    'Parent path excludes market');
+expect(lpseo_derive_parent_path('jasa seo lokal Surakarta', 'Surakarta') === 'jasa/seo',
+    'Parent path from service keyword');
+echo "Parent path regression OK\n";
+
+/* v0.5.0: OOP services and analysis fixes. */
+$lp_kw = LPSEO\Domain\KeywordResearch::lpKeywords('jasa seo solo', 'Solo', 'id-ID');
+$support_kw = LPSEO\Domain\KeywordResearch::supportKeywords('jasa seo solo', 'Solo', 'id-ID');
+expect(in_array('harga seo solo', $lp_kw, true) && !in_array('cara memilih seo solo', $lp_kw, true), 'LP keywords stay transactional');
+expect(in_array('cara memilih seo solo', $support_kw, true) && !in_array('harga seo solo', $support_kw, true), 'Support keywords stay informational');
+$faq_html = '<section id="lpseo-faq"><details><summary>Apakah bisa? </summary><p> Ya, bisa. </p></details>' .
+    '<details><summary>Berapa biayanya?</summary><p>Sesuai kebutuhan.</p></details></section>';
+$faq = lpseo_faq_from_content($faq_html);
+expect(count($faq) === 2 && $faq[0]['name'] === 'Apakah bisa?', 'FAQ schema reads real Q&A pairs');
+$gate = LPSEO\Generation\QualityGate::check(['faq' => ['items' => array_fill(0, 6, ['title' => 'Q', 'description' => 'A']), 'paragraphs' => []]]);
+expect(is_array($gate) && isset($gate['ok']), 'Quality gate available');
+echo "OOP services + LP analysis fixes OK\n";
 

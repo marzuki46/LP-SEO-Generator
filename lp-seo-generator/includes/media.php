@@ -100,39 +100,60 @@ function lpseo_generate_image($post_id, array $brief, array $settings) {
         ? $settings['image_size'] : '1024x1024';
     $prompt = lpseo_image_prompt($brief, $settings, lpseo_brand($brief, $settings));
     $url = $base . '/images/generations?response_format=binary';
+
+    // Build an ordered fallback chain. A single Gemini quota error must not
+    // leave the LP without an image; Cloudflare models work without `size`.
+    $candidates = [$model];
+    $cloudflare = [];
+    if (isset($available) && is_array($available)) {
+        foreach ($ids as $candidate) {
+            if (strpos($candidate, 'cf/') === 0) { $cloudflare[] = $candidate; }
+        }
+    }
+    if (!$cloudflare) {
+        $cloudflare = ['cf/@cf/black-forest-labs/flux-1-schnell', 'cf/@cf/black-forest-labs/flux-2-klein-4b'];
+    }
+    $candidates = array_merge($candidates, array_slice($cloudflare, 0, 3));
+    foreach ($ids as $candidate) {
+        if (strpos($candidate, 'gemini/') === 0 && !in_array($candidate, $candidates, true)) {
+            $candidates[] = $candidate;
+        }
+    }
+    $candidates = array_values(array_unique(array_slice($candidates, 0, 6)));
+
     $response = null;
     $status = 0;
-    for ($attempt = 0; $attempt < 3; $attempt++) {
+    $bytes = '';
+    $last_error = '';
+    foreach ($candidates as $candidate) {
+        $payload = ['model' => $candidate, 'prompt' => $prompt];
+        // Cloudflare Workers reject width/height; omit size for those models.
+        if (strpos($candidate, 'cf/') !== 0) { $payload['size'] = $size; }
         $response = wp_safe_remote_post($url, [
             'headers' => ['Authorization' => 'Bearer ' . $key, 'Content-Type' => 'application/json'],
-            'body' => wp_json_encode(['model' => $model, 'prompt' => $prompt, 'size' => $size]),
+            'body' => wp_json_encode($payload),
             'timeout' => 120,
             'redirection' => 0,
             'limit_response_size' => 12 * 1024 * 1024,
         ]);
         if (is_wp_error($response)) {
-            if ($attempt === 2) { return new WP_Error('image_request', 'Gagal menghubungi layanan gambar AI.'); }
-            sleep(3 * ($attempt + 1));
+            $last_error = 'image_request';
             continue;
         }
         $status = (int) wp_remote_retrieve_response_code($response);
-        if ($status === 200) { break; }
-        if ($status !== 429 && $status < 500) {
-            return new WP_Error('image_provider', 'Layanan gambar AI merespons HTTP ' . $status . '.');
+        if ($status === 200) {
+            $bytes = (string) wp_remote_retrieve_body($response);
+            if (lpseo_image_mime($bytes) !== '') { $model = $candidate; break; }
+            $last_error = 'image_format';
+            continue;
         }
-        if ($attempt < 2) { sleep(3 * ($attempt + 1)); }
+        $last_error = 'image_provider_' . $status;
     }
-    if (is_wp_error($response)) {
-        return new WP_Error('image_request', 'Gagal menghubungi layanan gambar AI.');
+    if ($bytes === '' || lpseo_image_mime($bytes) === '') {
+        return new WP_Error($last_error !== '' ? $last_error : 'image_provider',
+            'Layanan gambar AI tidak tersedia saat ini (' . $last_error . ').');
     }
-    if ($status !== 200) {
-        return new WP_Error('image_provider', 'Layanan gambar AI merespons HTTP ' . $status . ' setelah 3 percobaan.');
-    }
-    $bytes = (string) wp_remote_retrieve_body($response);
     $mime = lpseo_image_mime($bytes);
-    if ($mime === '') {
-        return new WP_Error('image_format', 'Respons gambar AI bukan PNG/JPEG/WebP yang valid.');
-    }
     if (!function_exists('wp_upload_bits')) {
         require_once ABSPATH . 'wp-admin/includes/file.php';
     }
@@ -217,10 +238,37 @@ function lpseo_generate_cover_fallback($post_id, array $brief) {
     }
     $white = imagecolorallocate($image, 255, 255, 255);
     $gold = imagecolorallocate($image, 231, 182, 92);
-    $brand = preg_replace('/[^A-Za-z0-9 ]/', '', (string) lpseo_brand($brief, lpseo_settings()));
-    imagestring($image, 5, 60, 80, 'LP SEO GENERATOR', $gold);
-    imagestring($image, 4, 60, 130, substr($brand ?: 'Local Business', 0, 40), $white);
-    imagestring($image, 3, 60, 560, 'Prepared by AI - LP SEO Generator', $white);
+    $soft = imagecolorallocate($image, 191, 211, 235);
+    $brand = (string) lpseo_brand($brief, lpseo_settings());
+    $keyword = trim((string) ($brief['keyword'] ?? ''));
+    $market = trim((string) ($brief['market'] ?? ''));
+    $font = 'C:/Windows/Fonts/segoeui.ttf';
+    $bold = 'C:/Windows/Fonts/segoeuib.ttf';
+    $use_ttf = function_exists('imagettftext') && is_readable($bold) && is_readable($font);
+    if ($use_ttf) {
+        imagettftext($image, 20, 0, 60, 90, $gold, $bold, 'LP SEO GENERATOR');
+        $headline = $keyword !== '' ? $keyword : ($brand !== '' ? $brand : 'Local Business');
+        // Wrap the headline so long local keywords stay inside the frame.
+        $words = preg_split('/\s+/u', $headline) ?: [];
+        $line = ''; $y = 190;
+        foreach ($words as $word) {
+            $trial = $line === '' ? $word : $line . ' ' . $word;
+            $box = imagettfbbox(44, 0, $bold, $trial);
+            if (is_array($box) && ($box[2] - $box[0]) > 1080 && $line !== '') {
+                imagettftext($image, 44, 0, 60, $y, $white, $bold, $line);
+                $line = $word; $y += 58;
+                if ($y > 430) { break; }
+            } else { $line = $trial; }
+        }
+        if ($line !== '') { imagettftext($image, 44, 0, 60, $y, $white, $bold, $line); }
+        $sub = $market !== '' ? 'Area layanan: ' . $market : ($brand !== '' ? $brand : 'Local service');
+        imagettftext($image, 24, 0, 60, 540, $soft, $font, $sub);
+        imagettftext($image, 16, 0, 60, 585, $soft, $font, 'Cover otomatis - LP SEO Generator');
+    } else {
+        imagestring($image, 5, 60, 80, 'LP SEO GENERATOR', $gold);
+        imagestring($image, 4, 60, 150, mb_substr($keyword ?: ($brand ?: 'Local Business'), 0, 48), $white);
+        imagestring($image, 3, 60, 560, 'Cover otomatis - LP SEO Generator', $soft);
+    }
     ob_start();
     imagepng($image);
     $bytes = ob_get_clean();

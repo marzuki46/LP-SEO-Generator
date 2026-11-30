@@ -1,9 +1,9 @@
 {
-  "version": "0.4.30",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.30/lp-seo-generator-0.4.30.zip",
+  "version": "0.5.0",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.5.0/lp-seo-generator-0.5.0.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Tab Keyword kini berisi prompt riset keyword/outline bawaan yang bisa diedit; field semantic/entities memakai placeholder otomatis.</li><li>Semua halaman admin plugin memakai lebar penuh 100%.</li><li>Artikel pendukung SILO memakai template branded mengikuti desain LP (header, breadcrumb, sidebar LP, artikel terkait, CTA, form inquiry, sticky nav).</li></ul>"
+  "changelog": "<ul><li>Refaktor OOP + struktur folder (src/, includes/, templates/, assets/) dengan autoloader dan layanan terpisah.</li><li>LP sekarang landing page bertipe: satu hero, pain/offer/proof/process/pricing/area/FAQ accordion/final CTA; 440-700 kata tanpa boilerplate artikel.</li><li>Pemisahan keyword transaksional LP vs informasional support; data lokal 5 fakta per LP; FAQ schema dari pasangan Q&amp;A nyata.</li><li>Perbaikan URL, keyword intel saat keyword berubah, timeout AI, fallback model gambar, dan publish LP langsung di wizard.</li></ul>"
 }

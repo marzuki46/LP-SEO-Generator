@@ -92,11 +92,28 @@
         // Keyword intelligence: as soon as the first keyword is entered, derive
         // semantic keywords, entities and outlines before full copy is written.
         var kwEl = field('keyword');
-        var intelDone = false;
+        var lastKeyword = '';
+        var intelFields = ['market', 'semantic_keywords', 'entities', 'lp_outline', 'support_outline'];
         if (kwEl) {
+            // Overwrite only fields this script filled automatically (or empty
+            // fields); manual edits are preserved unless the keyword changes.
+            var applyIntel = function (data) {
+                intelFields.forEach(function (name) {
+                    var el = field(name);
+                    if (!el || data[name] === undefined || data[name] === '') { return; }
+                    var auto = el.getAttribute('data-lpseo-auto');
+                    if (el.value.trim() === '' || auto === null || el.value === auto) {
+                        el.value = data[name];
+                        el.setAttribute('data-lpseo-auto', data[name]);
+                        el.dispatchEvent(new Event('input', { bubbles: true }));
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+            };
             var runIntel = function () {
                 var keyword = kwEl.value.trim();
-                if (keyword.length < 3 || intelDone) { return; }
+                if (keyword.length < 3 || keyword === lastKeyword) { return; }
+                lastKeyword = keyword;
                 var data = new FormData();
                 data.append('action', 'lpseo_keyword_intel');
                 data.append('_ajax_nonce', cfg.nonce || '');
@@ -109,16 +126,16 @@
                     .then(function (r) { return r.json(); })
                     .then(function (res) {
                         if (!res || !res.success || !res.data) { return; }
-                        var d = res.data;
-                        ['market', 'semantic_keywords', 'entities', 'lp_outline', 'support_outline']
-                            .forEach(function (k) { setField(k, d[k]); });
-                        intelDone = true;
+                        applyIntel(res.data);
                         setStatus(i18n.intel || 'Keyword, entitas, dan outline otomatis siap.');
                     })
                     .catch(function () { /* non-blocking: the Generate button still works */ });
             };
             kwEl.addEventListener('change', runIntel);
             kwEl.addEventListener('blur', runIntel);
+            kwEl.addEventListener('input', function () {
+                if (kwEl.value.trim() === '') { lastKeyword = ''; }
+            });
         }
     });
 })();

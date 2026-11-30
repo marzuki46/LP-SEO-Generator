@@ -2,13 +2,13 @@
 /**
  * Plugin Name: LP SEO Generator
  * Description: Generate and review landing pages for individual SEO silos.
- * Version: 0.4.30
+ * Version: 0.5.0
  * Requires PHP: 7.4
  * Text Domain: lp-seo-generator
  */
 defined('ABSPATH') || exit;
 
-define('LPSEO_VERSION', '0.4.30');
+define('LPSEO_VERSION', '0.5.0');
 define('LPSEO_PLUGIN_FILE', __FILE__);
 
 /** WordPress' add_query_arg can emit `&amp;`; URLs used in redirects must stay raw. */
@@ -23,15 +23,10 @@ function lpseo_raise_time_limit($seconds = 300) {
     }
 }
 
-require_once __DIR__ . '/categories.php';
-require_once __DIR__ . '/generation.php';
-require_once __DIR__ . '/admin.php';
-require_once __DIR__ . '/lp-dashboard.php';
-require_once __DIR__ . '/media.php';
-require_once __DIR__ . '/support.php';
-require_once __DIR__ . '/inquiry.php';
-require_once __DIR__ . '/wizard.php';
-require_once __DIR__ . '/update.php';
+require_once __DIR__ . '/src/Autoloader.php';
+require_once __DIR__ . '/src/Plugin.php';
+
+LPSEO\Plugin::boot(__FILE__);
 
 /** Global settings, always an array. */
 function lpseo_settings() {
@@ -104,7 +99,7 @@ function lpseo_readiness($post_id) {
     return hash('sha256', serialize([
         $page->post_title, $page->post_content, ($page->post_name ?: sanitize_title($page->post_title)),
         $page->post_parent, ($page->post_parent ? get_page_uri($page->post_parent) : ''), $page->post_excerpt,
-        get_post_thumbnail_id($post_id), $brief, $brand, $settings['brief'] ?? '',
+        get_post_thumbnail_id($post_id), $brief, $brand,
     ]));
 }
 
@@ -125,14 +120,6 @@ function lpseo_is_lp() {
     $brief = get_post_meta(get_queried_object_id(), '_lpseo_brief', true);
     return is_array($brief) && !empty($brief['keyword']);
 }
-
-add_filter('template_include', function ($template) {
-    if (!lpseo_is_lp()) {
-        return $template;
-    }
-    wp_enqueue_style('lpseo-page', plugins_url('page.css', __FILE__), [], LPSEO_VERSION);
-    return __DIR__ . '/template.php';
-}, 99);
 
 /* --------------------------------------------------------------------------
  * SEO: single canonical source, SEO title + description, no duplicate output
@@ -235,12 +222,14 @@ function lpseo_faq_from_content($content) {
     if (!is_string($content) || !preg_match('/<section[^>]*id="lpseo-faq"[^>]*>(.*?)<\/section>/s', $content, $match)) {
         return $faq;
     }
-    preg_match_all('/<h2[^>]*>(.*?)<\/h2>/s', $match[1], $headings);
-    preg_match_all('/<p[^>]*>(.*?)<\/p>/s', $match[1], $paragraphs);
-    $question = isset($headings[1][0]) ? trim(wp_strip_all_tags($headings[1][0])) : '';
-    $answer = trim(implode(' ', array_map('wp_strip_all_tags', $paragraphs[1])));
-    if ($question !== '' && $answer !== '') {
-        $faq[] = ['@type' => 'Question', 'name' => $question, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $answer]];
+    // Typed FAQ renderer emits one <details> per real question.
+    preg_match_all('/<details[^>]*>\s*<summary[^>]*>(.*?)<\/summary>\s*<p[^>]*>(.*?)<\/p>/s', $match[1], $pairs, PREG_SET_ORDER);
+    foreach ($pairs as $pair) {
+        $question = trim(wp_strip_all_tags($pair[1]));
+        $answer = trim(wp_strip_all_tags($pair[2]));
+        if ($question !== '' && $answer !== '') {
+            $faq[] = ['@type' => 'Question', 'name' => $question, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $answer]];
+        }
     }
     return $faq;
 }

@@ -102,7 +102,8 @@ final class LpseoUnitTest extends TestCase
             'offer' => 'Buat website usaha lokal', 'brand' => 'Marzuki Studio',
         ], []);
         self::assertIsString($html);
-        self::assertStringContainsString('id="lpseo-hero"', $html);
+        self::assertStringContainsString('id="lpseo-service"', $html);
+        self::assertStringNotContainsString('id="lpseo-hero"', $html);
         self::assertStringContainsString('Buat website usaha lokal', $html);
         self::assertSame('local', $GLOBALS['lpseo_last_generation_source']);
     }

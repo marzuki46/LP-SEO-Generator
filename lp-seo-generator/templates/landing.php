@@ -175,6 +175,20 @@ if (!$lpseo_seo_plugin) {
     <?php endif; ?>
   </main>
 
+  <?php
+  $lpseo_related = class_exists('LPSEO\\Support\\SupportService')
+      ? \LPSEO\Support\SupportService::relatedForLp(get_the_ID(), 6) : [];
+  if ($lpseo_related) : ?>
+  <section class="lpseo-section lpseo-section-related" id="lpseo-related" aria-labelledby="lpseo-related-title">
+    <h2 id="lpseo-related-title"><?php echo esc_html($lpseo_english ? 'Related guides' : 'Panduan terkait'); ?></h2>
+    <div class="lpseo-related-links">
+      <?php foreach ($lpseo_related as $lpseo_post) : ?>
+        <a href="<?php echo esc_url(get_permalink($lpseo_post)); ?>"><?php echo esc_html(get_the_title($lpseo_post)); ?></a>
+      <?php endforeach; ?>
+    </div>
+  </section>
+  <?php endif; ?>
+
   <?php if ($lpseo_cta !== '') : ?>
   <section class="lpseo-final">
     <h2><?php echo esc_html($lpseo_english ? 'Ready to get started?' : 'Siap lanjut?'); ?></h2>

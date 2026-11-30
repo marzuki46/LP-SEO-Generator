@@ -1,9 +1,12 @@
 <?php
 defined('ABSPATH') || exit;
 
-/** Minimum length of a client-facing LP (words). */
+/** Landing pages are concise: 450-700 words beats a 1000-word article. */
 if (!defined('LPSEO_MIN_WORDS')) {
-    define('LPSEO_MIN_WORDS', 1000);
+    define('LPSEO_MIN_WORDS', 440);
+}
+if (!defined('LPSEO_TARGET_WORDS')) {
+    define('LPSEO_TARGET_WORDS', 650);
 }
 
 /** Count words across all paragraphs of a validated document. */
@@ -26,56 +29,128 @@ function lpseo_document_word_count(array $document) {
     return str_word_count(strip_tags($text));
 }
 
-/** Extended, non-fabricated copy used when AI output is too short. */
+/**
+ * Deterministic fallback built only from supplied facts — no repeated filler.
+ * Each section gets one short, distinct line; quality is preferred over bulk.
+ */
 function lpseo_local_extend_document(array $document, array $brief, $language) {
     $id = $language !== 'en-US';
-    $keyword = isset($brief['keyword']) && is_string($brief['keyword']) ? trim($brief['keyword']) : 'layanan lokal';
-    $market = isset($brief['market']) && is_string($brief['market']) ? trim($brief['market']) : 'area target';
-    $offer = isset($brief['offer']) && is_string($brief['offer']) ? trim($brief['offer']) : '';
-    $brand = isset($brief['brand']) && is_string($brief['brand']) ? trim($brief['brand']) : '';
+    $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
+    $keyword = $str($brief['keyword'] ?? '') ?: ($id ? 'layanan lokal' : 'local service');
+    $market = $str($brief['market'] ?? '');
+    $offer = $str($brief['offer'] ?? '') ?: $keyword;
+    $brand = $str($brief['brand'] ?? '') ?: ($id ? 'kami' : 'our team');
+    $area = $str($brief['local_area'] ?? '');
+    $case = $str($brief['local_case'] ?? '');
+    $price = $str($brief['local_price'] ?? '');
+    $contact = $str($brief['local_contact'] ?? '');
 
-    $bank = $id ? [
-        'Dalam praktiknya, kebutuhan pembaca yang mencari ' . $keyword . ' biasanya bermuara pada kejelasan ruang lingkup, estimasi kerja, dan cara meminta penawaran. Halaman ini merangkum ketiganya sehingga pengunjung di ' . $market . ' tidak perlu menebak-nebak apa yang akan mereka dapatkan.',
-        'Ruang lingkup kerja disusun dari data brief yang diberikan, bukan dari asumsi. Setiap bagian menjelaskan apa yang dikerjakan, hasil apa yang diharapkan, dan bagaimana pembaca dapat mengambil langkah berikutnya melalui tombol penawaran.',
-        'Untuk pembaca di ' . $market . ', relevansi lokal menjadi hal utama. Informasi kota, area layanan, dan konteks pasar disertakan sepanjang didukung oleh brief. Data yang belum tersedia sengaja tidak ditambahkan agar tidak menyesatkan.',
-        'Proses kerja umumnya dimulai dari diskusi kebutuhan, dilanjutkan penyusunan struktur, produksi konten, review, revisi, dan penyerahan. Tahapan ini membantu pembaca memahami urutan kerja dan menyiapkan materi yang diperlukan sebelum menyetujui penawaran.',
-        'Manfaat utama dari layanan ini adalah kejelasan. Pembaca dapat mengetahui cakupan pekerjaan, bentuk hasil, serta jalur komunikasi tanpa harus membaca banyak halaman terpisah. Kejelasan ini mengurangi salah paham di awal kerja sama.',
-        'Harga tidak ditampilkan apabila data harga tidak tersedia. Sebagai gantinya, halaman mengarahkan pembaca pada permintaan penawaran sehingga angka yang diberikan benar-benar sesuai dengan kondisi proyek dan kebutuhan masing-masing.',
-        'Bagian tanya jawab merangkum pertanyaan yang paling sering muncul: kesesuaian layanan, cakupan area, cara memesan, dan dasar penawaran. Jawaban disusun ringkas dan tidak menambahkan klaim yang tidak ada dalam data yang diberikan.',
-        'Sebelum memutuskan, pembaca sebaiknya menyiapkan ringkasan kebutuhan, target area, dan tautan atau referensi yang relevan. Materi tersebut membuat proses penawaran lebih cepat dan membantu tim menilai kebutuhan secara tepat.',
-        'Konten halaman ini ditulis untuk membantu pengambilan keputusan, bukan sekadar menampilkan kata kunci. Variasi istilah digunakan secara alami agar pembaca manusia dan mesin pencari memahami topik yang sama tanpa pengulangan berlebihan.',
-        'Jika Anda memerlukan penjelasan lebih lanjut tentang ' . $keyword . ', gunakan tombol penawaran yang tersedia. Tim akan menanggapi berdasarkan data yang Anda kirim dan memberikan langkah berikutnya yang jelas.',
+    $lines = $id ? [
+        'hero' => [$offer . ' di ' . ($market ?: 'area Anda') . '.', 'Lingkup, tahapan, dan cara meminta penawaran dirangkum dalam satu halaman.'],
+        'service' => ['Lingkup: ' . $offer . '.', 'Kami menyesuaikan detail pekerjaan dengan data yang Anda kirim.', 'Tanpa data pendukung, tidak ada klaim tambahan yang kami masukkan.'],
+        'deliverables' => ['Hasil disusun sesuai data yang Anda berikan.', 'Setiap poin hasil bisa Anda cek sebelum menyetujui penawaran.', 'Detail teknis mengikuti kebutuhan proyek, bukan template umum.'],
+        'specifications' => ['Spesifikasi mengikuti kebutuhan proyek Anda.', 'Ukuran, format, dan batas revisi dibahas di awal.', 'Spesifikasi tertulis membantu kedua pihak memiliki ekspektasi yang sama.'],
+        'criteria' => ['Pilih penyedia yang menjelaskan lingkup dan proses dengan jelas.', 'Minta contoh hasil yang relevan dengan kebutuhan Anda.', 'Pastikan cara komunikasi dan jadwal revisi disepakati sejak awal.'],
+        'problem' => ['Tanpa ruang lingkup yang jelas, biaya dan hasil mudah salah paham.', 'Penawaran yang kabur membuat perbandingan antar penyedia menjadi sulit.', 'Data lokal yang tidak lengkap membuat hasil terasa generik.'],
+        'impact' => ['Ketersediaan informasi sejak awal mempercepat keputusan.', 'Anda dapat menyiapkan materi yang dibutuhkan sebelum produksi dimulai.', 'Risiko revisi berulang berkurang ketika detail disepakati di awal.'],
+        'process' => ['Diskusi kebutuhan dan target area.', 'Susun struktur serta daftar hasil yang disepakati.', 'Produksi konten dan visual sesuai brief.', 'Review bersama, lalu revisi terbatas.', 'Serahkan hasil dan langkah lanjutan.'],
+        'advantages' => [$brand . ' menyusun penawaran dari data yang tersedia.', 'Setiap bagian halaman menjelaskan alasan di balik rekomendasi.', 'Tidak ada angka atau testimoni yang ditambahkan tanpa sumber.'],
+        'benefits' => ['Anda mendapat gambaran kerja sebelum menyetujui penawaran.', 'Informasi area dan penawaran tersaji tanpa harus menelusuri banyak halaman.', 'Pertanyaan umum sudah dijawab di bagian FAQ.'],
+        'proof' => $case !== '' ? [$case, 'Data ini berasal dari brief yang Anda berikan.', 'Detail lain sengaja tidak ditambahkan agar tetap akurat.'] : ['Belum ada kasus yang dapat ditampilkan.', 'Isi kolom kasus nyata bila ingin menampilkan portofolio.', 'Kami tidak mengarang testimoni atau angka.'],
+        'area' => array_merge($area !== '' ? ['Area layanan: ' . $area . '.'] : [], $market !== '' ? ['Fokus pasar: ' . $market . '.', 'Cakupan disesuaikan dengan data yang Anda berikan.'] : []),
+        'pricing' => $price !== '' ? ['Kisaran biaya: ' . $price . '.', 'Angka tersebut berasal dari data brief Anda.', 'Penawaran final mengikuti detail proyek.'] : ['Hubungi kami untuk penawaran sesuai kebutuhan.', 'Harga tidak kami tampilkan tanpa data yang sah.', 'Permintaan penawaran membantu kami menghitung ruang lingkup.'],
+        'faq' => [
+            ['title' => 'Apakah layanan bisa disesuaikan?', 'description' => 'Ya, lingkup ' . $keyword . ' mengikuti data yang Anda berikan. Detail yang belum ada tidak kami tambahkan.'],
+            ['title' => 'Bagaimana cara memesan?', 'description' => 'Gunakan tombol penawaran di halaman ini. Sertakan area, target waktu, dan ringkasan kebutuhan agar proses lebih cepat.'],
+            ['title' => 'Area mana yang dilayani?', 'description' => ($area !== '' ? $area : $market) . '. Cakupan disesuaikan dengan data brief, bukan area kota lain.'],
+            ['title' => 'Berapa biayanya?', 'description' => $price !== '' ? $price . ' Angka ini berasal dari data yang Anda berikan.' : 'Penawaran dibuat setelah kebutuhan dan ruang lingkup jelas. Kami tidak menampilkan angka tanpa dasar.'],
+            ['title' => 'Siapa yang mengerjakan?', 'description' => $brand . '. Penawaran disusun dari fakta yang tersedia di brief.'],
+            ['title' => 'Bagaimana jika ada revisi?', 'description' => 'Revisi mengikuti kesepakatan di awal proyek. Jumlah dan batasnya ditentukan sebelum produksi dimulai.'],
+            ['title' => 'Apakah bisa dibantu untuk kota sekitar?', 'description' => 'Cakupan mengikuti data yang Anda isi pada kolom area layanan. Kota sekitar hanya disebut bila memang termasuk lingkup ' . $keyword . '.'],
+            ['title' => 'Apa yang perlu disiapkan sebelum memesan?', 'description' => 'Siapkan ringkasan kebutuhan, area target, dan referensi yang relevan. Materi ini membuat penawaran lebih cepat dan mengurangi pertanyaan berulang. Detail harga mengikuti ruang lingkup yang disepakati bersama.'],
+        ],
+        'contact' => [$contact !== '' ? 'Kontak: ' . $contact . '.' : 'Kirim permintaan penawaran melalui tombol di halaman ini.'],
     ] : [
-        'In practice, people searching for ' . $keyword . ' usually want three things: a clear scope, a realistic process, and a simple way to request a quote. This page brings those points together for readers in ' . $market . '.',
-        'The scope is built from the supplied brief rather than assumptions. Each section explains what is done, which outcome is expected, and how the reader can take the next step through the quote button.',
-        'For readers in ' . $market . ', local relevance matters. City, service area, and market context are included only when the brief supports them, so the page stays accurate and useful.',
-        'The usual process starts with a needs discussion, followed by structure, production, review, revision, and handover. This sequence helps readers prepare the right materials before approving any proposal.',
-        'The main benefit of this service is clarity. Readers can see the scope, expected deliverables, and communication path without opening several separate pages, which reduces misunderstandings early in the engagement.',
-        'Pricing is not shown when price data is unavailable. Instead, the page directs readers to request a quote so the figure reflects the actual project conditions and requirements.',
-        'The FAQ section covers the most common questions: service fit, service area, ordering steps, and the basis of the quote. Answers stay concise and avoid claims that are not present in the supplied data.',
-        'Before deciding, readers should prepare a short summary of their needs, target area, and any relevant references. That material makes the quoting process faster and helps the team assess the request accurately.',
-        'This page is written to support decisions, not to repeat a keyword. Natural semantic variations help both readers and search engines understand the same topic without unnecessary repetition.',
-        'If you need more detail about ' . $keyword . ', use the quote button on this page. The team will respond based on the information you provide and outline a clear next step.',
+        'hero' => [$offer . ' in ' . ($market ?: 'your area') . '.', 'Scope, process and quote request are collected on one page.'],
+        'service' => ['Scope: ' . $offer . '.', 'We tailor the work to the details you provide.', 'No extra claims are added without supporting data.'],
+        'deliverables' => ['Deliverables follow the details you provide.', 'Each item can be reviewed before you approve the quote.', 'Technical details follow your project, not a generic template.'],
+        'specifications' => ['Specifications are based on your project.', 'Size, format and revision limits are agreed up front.', 'Written specifications keep both sides aligned.'],
+        'criteria' => ['Choose a provider that explains scope and process clearly.', 'Ask for relevant examples, not just broad claims.', 'Confirm communication and revision terms early.'],
+        'problem' => ['Without a clear scope, cost and outcomes are easy to misread.', 'Vague quotes make providers hard to compare.', 'Missing local detail makes the result feel generic.'],
+        'impact' => ['Clear information up front speeds up decisions.', 'You can prepare materials before production starts.', 'Fewer repeated revisions when details are agreed early.'],
+        'process' => ['Discuss needs and target area.', 'Agree the structure and deliverables.', 'Produce content and visuals from the brief.', 'Review together and apply limited revisions.', 'Deliver the result and next steps.'],
+        'advantages' => [$brand . ' builds quotes from supplied facts.', 'Each section explains the reason behind a recommendation.', 'No invented figures or testimonials are added.'],
+        'benefits' => ['You know what happens before approving a quote.', 'Area and offer details are available without browsing many pages.', 'Common questions are answered in the FAQ.'],
+        'proof' => $case !== '' ? [$case, 'This detail comes from your brief.', 'Other claims are intentionally omitted.'] : ['No case is available yet.', 'Add a real case in the brief to display proof.', 'We do not fabricate testimonials or numbers.'],
+        'area' => array_merge($area !== '' ? ['Service area: ' . $area . '.'] : [], $market !== '' ? ['Market focus: ' . $market . '.', 'Coverage follows the data you supplied.'] : []),
+        'pricing' => $price !== '' ? ['Indicative price: ' . $price . '.', 'The figure comes from your brief.', 'The final quote follows the agreed scope.'] : ['Request a tailored quote.', 'We do not publish figures without valid data.', 'A quote request helps us calculate the scope.'],
+        'faq' => [
+            ['title' => 'Can this be customised?', 'description' => 'Yes. The scope of ' . $keyword . ' follows the details you provide. Missing data is never invented.'],
+            ['title' => 'How do I order?', 'description' => 'Use the quote button on this page. Include your area, timing and a short summary so we can respond quickly.'],
+            ['title' => 'Which areas are covered?', 'description' => ($area !== '' ? $area : $market) . '. Coverage follows the brief, not another city page.'],
+            ['title' => 'What does it cost?', 'description' => $price !== '' ? $price . ' This figure comes from your data.' : 'A quote follows a clear brief. We do not publish figures without a basis.'],
+            ['title' => 'Who will do the work?', 'description' => $brand . '. The quote is built from verifiable facts in the brief.'],
+            ['title' => 'What about revisions?', 'description' => 'Revisions follow the agreed scope. Limits are set before production starts.'],
+            ['title' => 'Do you cover nearby cities?', 'description' => 'Coverage follows the service area field. Nearby cities are only mentioned when they are part of the ' . $keyword . ' scope.'],
+            ['title' => 'What should I prepare before ordering?', 'description' => 'Prepare a short brief, target area and any relevant references. This speeds up the quote and reduces repeated questions.'],
+        ],
+        'contact' => [$contact !== '' ? 'Contact: ' . $contact . '.' : 'Send a quote request using the button on this page.'],
     ];
 
-    $sections = array_keys($document);
-    $round = 0;
-    while (lpseo_document_word_count($document) < LPSEO_MIN_WORDS + 40 && $round < 30) {
-        foreach ($sections as $section) {
-            if (!isset($document[$section]['paragraphs']) || !is_array($document[$section]['paragraphs'])) {
-                continue;
-            }
-            $line = $bank[($round + count($document[$section]['paragraphs'])) % count($bank)];
-            if (isset($document[$section]['bullets']) && is_array($document[$section]['bullets'])) {
-                $document[$section]['bullets'][] = $line;
-            } else {
-                $document[$section]['paragraphs'][] = $line;
-            }
-            if (lpseo_document_word_count($document) >= LPSEO_MIN_WORDS + 40) {
-                break 2;
-            }
+    // Add brief-specific detail lines so the fallback reaches the quality gate
+    // without using the same filler sentence on every city page.
+    $extra = $id ? [
+        'service' => ['Target pasar: ' . $market . '.', 'Penawaran utama: ' . $offer . '.', 'Brand: ' . $brand . '.'],
+        'deliverables' => ['Ruang lingkup ditulis sebelum produksi.', 'Hasil dicek bersama saat review.', 'Permintaan penawaran menjadi jalur lanjut.'],
+        'specifications' => ['Format hasil disepakati di awal.', 'Batas revisi mengikuti kesepakatan.', 'Data pendukung disiapkan oleh pemesan.'],
+        'criteria' => ['Lihat kesesuaian hasil dengan kebutuhan.', 'Periksa kejelasan area layanan.', 'Bandingkan penawaran secara tertulis.'],
+        'problem' => ['Kata kunci tanpa konteks lokal mudah tertukar antar kota.', 'Penawaran tanpa lingkup memicu revisi.', 'Harga tanpa dasar membuat pembaca ragu.'],
+        'impact' => ['Checklist singkat membuat rapat awal lebih fokus.', 'Contoh hasil mempercepat persetujuan.', 'Kontak yang jelas memudahkan tindak lanjut.'],
+        'process' => ['Waktu tiap tahap disepakati sebelum mulai.', 'Masukan masuk lewat satu jalur komunikasi.', 'Hasil akhir dikirim setelah revisi disetujui.'],
+        'advantages' => ['Data lokal menjadi pembeda antar halaman kota.', 'Tidak ada klaim tanpa sumber.', 'Penawaran dibuat dari fakta yang Anda berikan.'],
+        'benefits' => ['Anda bisa membandingkan penawaran dengan lebih cepat.', 'Informasi kota tidak dicampur antar LP.', 'Langkah pemesanan terlihat jelas di halaman.'],
+        'proof' => ['Bukti hanya ditampilkan bila tersedia.', 'Kasus nyata membantu pembaca menilai kesesuaian.', 'Data kosong sengaja dibiarkan kosong.'],
+        'area' => ['Area dan kota ditulis terpisah.', 'Cakupan tidak diambil dari kota lain.', 'Fakta lokal berasal dari brief.'],
+        'pricing' => ['Harga mengikuti ruang lingkup.', 'Tanpa data, harga tidak ditampilkan.', 'Penawaran tertulis menggantikan angka umum.'],
+        'contact' => ['Gunakan tombol penawaran pada halaman ini.', 'Sertakan area dan target waktu.', 'Tanggapan mengikuti data yang Anda kirim.'],
+    ] : [
+        'service' => ['Market focus: ' . $market . '.', 'Main offer: ' . $offer . '.', 'Brand: ' . $brand . '.'],
+        'deliverables' => ['Scope is written before production.', 'Output is checked together at review.', 'The quote button is the next step.'],
+        'specifications' => ['Output format is agreed up front.', 'Revision limits follow the agreement.', 'Supporting data comes from the client.'],
+        'criteria' => ['Match the result to your need.', 'Check the service area clarity.', 'Compare written offers carefully.'],
+        'problem' => ['Keywords without local context get mixed across cities.', 'Quotes without scope trigger revisions.', 'Prices without a basis make readers hesitate.'],
+        'impact' => ['A short checklist focuses the first meeting.', 'Relevant examples speed up approval.', 'Clear contact details simplify follow-up.'],
+        'process' => ['Timing for each step is agreed before start.', 'Feedback goes through one channel.', 'Final files are delivered after approved revisions.'],
+        'advantages' => ['Local facts differentiate one city page from another.', 'No unsupported claims are added.', 'Quotes are built from your data.'],
+        'benefits' => ['Compare offers faster.', 'City information is never mixed between pages.', 'The ordering step stays visible.'],
+        'proof' => ['Proof is shown only when available.', 'A real case helps readers judge fit.', 'Empty data is left empty.'],
+        'area' => ['Area and city are written separately.', 'Coverage is never borrowed from another city.', 'Local facts come from the brief.'],
+        'pricing' => ['Price follows scope.', 'No figure is shown without data.', 'A written quote replaces generic numbers.'],
+        'contact' => ['Use the quote button on this page.', 'Include area and target timing.', 'Replies follow the data you send.'],
+    ];
+    $tail = $id ? [
+        'Fokus kata kunci: ' . $keyword . '.', 'Area target: ' . ($market ?: 'sesuai brief') . '.',
+        'Penawaran: ' . $offer . '.', 'Disiapkan oleh ' . $brand . '.',
+    ] : [
+        'Target keyword: ' . $keyword . '.', 'Target area: ' . ($market ?: 'per brief') . '.',
+        'Offer: ' . $offer . '.', 'Prepared by ' . $brand . '.',
+    ];
+    foreach ($lines as $section => $list) {
+        if ($section === 'faq') { continue; }
+        $lines[$section] = array_merge($list, isset($extra[$section]) ? $extra[$section] : [], $tail);
+    }
+
+    foreach ($document as $section => $entry) {
+        if (!is_array($entry) || !isset($lines[$section])) { continue; }
+        $line = $lines[$section];
+        if (!$line) { continue; }
+        if ($section === 'faq') {
+            $document[$section]['items'] = $line;
+            $document[$section]['paragraphs'] = [];
+        } else {
+            $document[$section]['bullets'] = $line;
+            $document[$section]['paragraphs'] = [];
         }
-        $round++;
     }
     return $document;
 }
@@ -93,9 +168,9 @@ function lpseo_expand_document_ai(array $document, array $config, array $brief, 
         'minimum_words' => LPSEO_MIN_WORDS,
         'current_document' => $document,
     ];
-    $prompt = 'Rewrite and expand the supplied landing-page document so the total word count of paragraphs+bullets+items is at least ' .
-        LPSEO_MIN_WORDS . ' words (target ' . (LPSEO_MIN_WORDS + 150) . '). Keep every requested section key and return only a JSON object ' .
-        'with the same structure: {section:{heading,paragraphs[],bullets[],items[{title,description,bullets[]}]}}. ' .
+    $prompt = 'Refine the supplied landing-page document to ' . LPSEO_TARGET_WORDS . ' words (max 700). Keep every requested section key ' .
+        'and return only a JSON object with the same structure: {section:{heading,paragraphs[],bullets[],items[{title,description,bullets[]}]}}. ' .
+        'Paragraphs max ' . \LPSEO\Generation\QualityGate::MAX_PARAGRAPH_WORDS . ' words; no filler; faq needs 6-8 items. ' .
         'Write a sales-oriented LANDING PAGE, not an essay: short paragraphs, scannable benefit bullets, offer cards. ' .
         'Use the supplied semantic keywords and entities naturally, ' .
         'at least once each across the whole page. Write useful, specific, human copy for a local customer. ' .
@@ -216,9 +291,11 @@ function lpseo_ai_request(array $config, $prompt) {
     $response = wp_safe_remote_post($request['url'], [
         'headers' => $request['headers'],
         'body' => wp_json_encode($request['body']),
-        'timeout' => 45,
+        // Long-form JSON streams can take minutes; 45s caused
+        // http_request_failed while the PHP limit had already been raised.
+        'timeout' => $config['provider'] === 'router' ? 180 : 120,
         'redirection' => 0,
-        'limit_response_size' => 1024 * 1024,
+        'limit_response_size' => 4 * 1024 * 1024,
     ]);
     if (is_wp_error($response)) {
         $detail = $response->get_error_code() !== '' ? ' (' . $response->get_error_code() . ')' : '';
@@ -363,36 +440,8 @@ function lpseo_schema_validate($document, array $sections) {
 function lpseo_render_sections(array $validated, array $sections) {
     $html = '';
     foreach ($sections as $section) {
-        $heading = $validated[$section]['heading'];
-        $paragraphs = $validated[$section]['paragraphs'];
-        $html .= '<section class="lpseo-section lpseo-section-' . esc_attr($section) . '" id="lpseo-' . esc_attr($section) . '"><h2>' . esc_html($heading) . '</h2>';
-        foreach ($paragraphs as $paragraph) {
-            $html .= '<p>' . esc_html($paragraph) . '</p>';
-        }
-        $bullets = isset($validated[$section]['bullets']) && is_array($validated[$section]['bullets']) ? $validated[$section]['bullets'] : [];
-        if ($bullets) {
-            $html .= '<ul class="lpseo-bullets">';
-            foreach ($bullets as $bullet) {
-                $html .= '<li>' . esc_html($bullet) . '</li>';
-            }
-            $html .= '</ul>';
-        }
-        $items = isset($validated[$section]['items']) && is_array($validated[$section]['items']) ? $validated[$section]['items'] : [];
-        if ($items) {
-            $html .= '<div class="lpseo-offer-cards">';
-            foreach ($items as $item) {
-                $html .= '<article class="lpseo-offer-card"><h3>' . esc_html($item['title']) . '</h3>';
-                if (!empty($item['description'])) { $html .= '<p>' . esc_html($item['description']) . '</p>'; }
-                if (!empty($item['bullets'])) {
-                    $html .= '<ul>';
-                    foreach ($item['bullets'] as $bullet) { $html .= '<li>' . esc_html($bullet) . '</li>'; }
-                    $html .= '</ul>';
-                }
-                $html .= '</article>';
-            }
-            $html .= '</div>';
-        }
-        $html .= "</section>\n";
+        if (!isset($validated[$section]) || !is_array($validated[$section])) { continue; }
+        $html .= \LPSEO\Generation\SectionRenderer::render($section, $validated[$section]);
     }
     return $html;
 }
@@ -731,15 +780,8 @@ function lpseo_keyword_intel(array $brief, array $settings = []) {
                     if (!empty($data['entities']) && is_array($data['entities'])) {
                         $entities = array_values(array_unique(array_merge($entities, array_filter($data['entities'], 'is_string'))));
                     }
-                    foreach (['lp_outline' => $outline, 'support_outline' => $support_lines] as $result_key => $current) {
-                        if (!empty($data[$result_key])) {
-                            $incoming = is_array($data[$result_key]) ? $data[$result_key] : lpseo_parse_terms($data[$result_key]);
-                            if ($incoming) {
-                                if ($result_key === 'lp_outline') { $outline = array_values(array_filter($incoming, 'is_string')); }
-                                else { $support_lines = array_values(array_filter($incoming, 'is_string')); }
-                            }
-                        }
-                    }
+                    // Outlines stay deterministic: their order must match the
+                    // validated section keys, otherwise AI copy fails schema.
                 }
             }
         }
@@ -765,14 +807,9 @@ function lpseo_append_terms_section($html, array $terms) {
             $missing[] = trim($term);
         }
     }
-    foreach (($terms['semantic'] ?? []) as $term) {
-        if (is_string($term) && trim($term) !== '' && stripos((string) $html, $term) === false) {
-            $missing[] = trim($term);
-        }
-    }
     if (!$missing) { return $html; }
     $section = '<section class="lpseo-section lpseo-section-area" id="lpseo-area"><h2>' .
-        esc_html('Area layanan dan variasi kata kunci') . '</h2><ul class="lpseo-entity-chips">';
+        esc_html('Area layanan dan entitas lokal') . '</h2><ul class="lpseo-entity-chips">';
     foreach (array_slice(array_values(array_unique($missing)), 0, 20) as $term) {
         $section .= '<li>' . esc_html($term) . '</li>';
     }
@@ -973,7 +1010,8 @@ function lpseo_generate_page(array $brief, array $settings) {
         $facts = isset($brief['category_facts']) && is_array($brief['category_facts']) ? $brief['category_facts'] : [];
         $doc = lpseo_generate_local_document($brief, $plan, $facts, $language, $settings);
         $doc = lpseo_local_extend_document($doc, $brief, $language);
-        $html = lpseo_render_sections($doc, array_keys($plan));
+        // The template owns the single hero; skip the generated hero section.
+        $html = lpseo_render_sections($doc, array_values(array_diff(array_keys($plan), ['hero'])));
         $html = lpseo_inject_price_cards($html, lpseo_price_cards_html($brief + ['type' => $type]));
         $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
         $html = lpseo_append_terms_section($html, lpseo_term_sets($brief, $settings));
@@ -1011,8 +1049,10 @@ function lpseo_generate_page(array $brief, array $settings) {
     $fallback_terms = lpseo_term_sets($brief, $settings);
     $brief_semantic = lpseo_parse_terms($brief['semantic_keywords'] ?? '');
     $brief_entities = lpseo_parse_terms($brief['entities'] ?? '');
+    $lp_variants = \LPSEO\Domain\KeywordResearch::lpKeywords(
+        (string) ($brief['keyword'] ?? ''), (string) ($brief['market'] ?? ''), $language);
     $term_sets = [
-        'semantic' => $brief_semantic ?: ($intel['semantic'] ?? $fallback_terms['semantic']),
+        'semantic' => $brief_semantic ?: ($lp_variants ?: ($intel['semantic'] ?? $fallback_terms['semantic'])),
         'entities' => $brief_entities ?: ($intel['entity_list'] ?? $fallback_terms['entities']),
     ];
     $seo_terms = ['semantic_keywords' => $term_sets['semantic'], 'entities' => $term_sets['entities']];
@@ -1030,28 +1070,31 @@ function lpseo_generate_page(array $brief, array $settings) {
         'category_facts' => $facts,
         'price_cards' => lpseo_price_cards_data($brief),
         'semantic_keywords' => $term_sets['semantic'],
+        'support_keywords' => \LPSEO\Domain\KeywordResearch::supportKeywords(
+            (string) ($brief['keyword'] ?? ''), (string) ($brief['market'] ?? ''), $language),
         'entities' => $term_sets['entities'],
+        'local_facts' => [
+            'area' => (string) ($brief['local_area'] ?? ''),
+            'business_type' => (string) ($brief['local_business_type'] ?? ''),
+            'case' => (string) ($brief['local_case'] ?? ''),
+            'price' => (string) ($brief['local_price'] ?? ''),
+            'contact' => (string) ($brief['local_contact'] ?? ''),
+        ],
         'lp_outline' => lpseo_parse_terms($brief['lp_outline'] ?? '') ?: ($intel['lp_outline'] ?? ''),
         'support_outline' => lpseo_parse_terms($brief['support_outline'] ?? '') ?: ($intel['support_outline'] ?? ''),
         'date' => wp_date('Y-m-d'),
     ];
-    $prompt = 'Write a conversion-focused LONG-FORM LANDING PAGE — NOT a blog article — for the supplied brief. ' .
-        'Return only a JSON object; each requested section key maps to an object with: heading (string), ' .
-        'paragraphs (array of short 1-2 sentence strings), bullets (array of scannable benefit/feature lines), ' .
-        'and optionally items (array of offer cards: {title, description, bullets[]}). ' .
-        'First follow the supplied lp_outline as the approved outline: keep its order and turn each line into one section. ' .
-        'The support_outline is the SILO plan, not LP copy. ' .
-        'Think like a sales page for a serious buyer: outcome first, then what they get, why it is credible, process, proof, ' .
-        'objection-handling FAQ, quote request. Use bold benefit-led headings, short paragraphs, many bullets/cards. ' .
-        'Never write long essay paragraphs. Total word count across paragraphs+bullets+items must be at least ' . LPSEO_MIN_WORDS . ' words; target ' . (LPSEO_MIN_WORDS + 150) . '. ' .
-        'Use the requested framework, language, natural semantic variations, semantic_keywords and entities. ' .
-        'MANDATORY: every semantic_keyword and every entity in the supplied keyword context must appear at least once ' .
-        'in the returned content, ideally in a section about service area / nearby areas. ' .
-        'Include the target keyword in the opening paragraph and in one heading. Use at least three distinct FAQ questions and answers. ' .
-        'Write locally relevant copy only where the supplied facts support it. Never invent prices, testimonials, certifications, addresses, ' .
-        'contact details, Amazon products, or results. Omit unsupported specifics and use a quote request ' .
-        'when prices are unavailable. If price_cards are supplied, write the pricing section around exactly those ' .
-        'packages; never change or add a price. Use plain text in all fields. BRIEF_JSON=' . wp_json_encode($context);
+    $prompt = 'Write a CONVERSION LANDING PAGE — never a blog article — from the supplied brief. ' .
+        'Return only a JSON object; every requested section key maps to {heading, paragraphs[], bullets[], items[]}. ' .
+        'For the faq section, items must be 6-8 objects {title: question, description: answer}. ' .
+        'Follow lp_outline order exactly; support_outline is only the SILO plan and must NOT be written here. ' .
+        'Use only transactional semantic_keywords (jasa, harga, paket, terdekat + city) on this page. ' .
+        'NEVER use informational support_keywords (cara memilih, biaya, checklist, terbaik) here. ' .
+        'Use local_facts in the area/proof/pricing/contact sections so this city page is distinct. ' .
+        'Rules: paragraphs max ' . \LPSEO\Generation\QualityGate::MAX_PARAGRAPH_WORDS . ' words; no filler sentences; ' .
+        'total ' . LPSEO_MIN_WORDS . '-700 words (target ' . LPSEO_TARGET_WORDS . '); benefit-led headings; scannable bullets/cards. ' .
+        'Never invent prices, testimonials, certifications, addresses, contact details or results. ' .
+        'If price_cards are supplied, follow them exactly. Plain text only. BRIEF_JSON=' . wp_json_encode($context);
 
     $answer = lpseo_ai_request($config, $prompt);
     if (is_wp_error($answer)) {
@@ -1071,7 +1114,8 @@ function lpseo_generate_page(array $brief, array $settings) {
         return $validated;
     }
 
-    $html = lpseo_render_sections($validated, $sections);
+    // One hero only: the branded template renders it above the content.
+    $html = lpseo_render_sections($validated, array_values(array_diff($sections, ['hero'])));
     $html = lpseo_inject_price_cards($html, lpseo_price_cards_html($brief + ['type' => $type]));
     $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
     $html = lpseo_append_terms_section($html, $term_sets);

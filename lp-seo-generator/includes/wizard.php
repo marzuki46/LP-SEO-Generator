@@ -136,19 +136,34 @@ add_action('admin_post_lpseo_wizard_step1', function () {
     }
     $keyword_value = sanitize_text_field($_POST['keyword'] ?? '');
     $market_value = sanitize_text_field($_POST['market'] ?? '');
+    // The parent path is the service/category branch only. The market belongs
+    // in the LP slug; a trailing market segment would nest LPs under LPs.
+    $posted_parent = isset($_POST['parent_path']) && trim((string) $_POST['parent_path']) !== ''
+        ? trim(sanitize_text_field($_POST['parent_path']), '/') : '';
+    $market_slug = $market_value !== '' ? sanitize_title($market_value) : '';
+    if ($posted_parent !== '' && $market_slug !== '') {
+        $parts = array_values(array_filter(explode('/', $posted_parent), 'strlen'));
+        if (end($parts) === $market_slug) { array_pop($parts); }
+        $posted_parent = implode('/', $parts);
+    }
     $brief = [
         'keyword' => $keyword_value,
         'market' => $market_value,
         'brand' => sanitize_text_field($_POST['brand'] ?? ''),
         'brand_profile' => sanitize_key($_POST['brand_profile'] ?? ''),
-        'offer' => sanitize_textarea_field($_POST['offer'] ?? ''),
+        'offer' => sanitize_textarea_field($_POST['offer'] ?? '') ?: $keyword_value,
+        'local_area' => sanitize_text_field($_POST['local_area'] ?? ''),
+        'local_business_type' => sanitize_text_field($_POST['local_business_type'] ?? ''),
+        'local_case' => sanitize_textarea_field($_POST['local_case'] ?? ''),
+        'local_price' => sanitize_text_field($_POST['local_price'] ?? ''),
+        'local_contact' => sanitize_text_field($_POST['local_contact'] ?? ''),
         'type' => $type, 'framework' => 'aida', 'language' => 'id-ID', 'provider' => $provider,
         'cta_source' => isset($_POST['whatsapp_number']) && trim((string) $_POST['whatsapp_number']) !== '' ? 'whatsapp' : 'url',
         'whatsapp_number' => sanitize_text_field($_POST['whatsapp_number'] ?? ''),
         'brand_link' => 'landing', 'cta' => '',
         'pricing_count' => isset($_POST['pricing_count']) ? sanitize_text_field($_POST['pricing_count']) : '0',
-        'parent_path' => isset($_POST['parent_path']) && trim((string) $_POST['parent_path']) !== ''
-            ? sanitize_text_field($_POST['parent_path'])
+        'parent_path' => $posted_parent !== ''
+            ? $posted_parent
             : lpseo_derive_parent_path($keyword_value, $market_value, $type),
         'slug' => isset($_POST['slug']) && trim((string) $_POST['slug']) !== ''
             ? sanitize_title($_POST['slug'])
@@ -192,12 +207,37 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         wp_update_post(wp_slash(['ID' => $post, 'post_content' => $content]));
         update_post_meta($post, '_lpseo_generation_source', $source);
     }
-    if (!has_post_thumbnail($post) && function_exists('lpseo_generate_cover_fallback')) {
-        $cover = lpseo_generate_cover_fallback($post, $brief);
-        if (!is_wp_error($cover)) {
-            set_post_thumbnail($post, (int) $cover);
+    // The LP is published immediately with a clean permalink. Review is still
+    // recorded as an approval so support content remains revision-locked.
+    wp_update_post(wp_slash(['ID' => $post, 'post_status' => 'publish']));
+    if (!has_post_thumbnail($post)) {
+        $image = function_exists('lpseo_generate_image')
+            ? lpseo_generate_image($post, $brief, lpseo_settings()) : new WP_Error('image', 'unavailable');
+        if (!is_wp_error($image) && $image) {
+            set_post_thumbnail($post, (int) $image);
+            $notice .= ' Gambar hero AI berhasil dibuat.';
+        } else {
+            $cover = function_exists('lpseo_generate_cover_fallback')
+                ? lpseo_generate_cover_fallback($post, $brief) : $image;
+            if (!is_wp_error($cover) && $cover) {
+                set_post_thumbnail($post, (int) $cover);
+                $notice .= ' Gambar AI tidak tersedia; cover otomatis dipasang (bisa diganti lewat tab Tampilan).';
+            }
         }
     }
+    $revision = function_exists('lpseo_readiness') ? lpseo_readiness($post) : '';
+    if ($revision !== '') {
+        update_post_meta($post, '_lpseo_approval', [
+            'revision' => $revision, 'user_id' => get_current_user_id(),
+            'approved_at' => gmdate('c'), 'note' => 'Wizard — otomatis setelah generate',
+        ]);
+        if (function_exists('lpseo_record_audit')) {
+            lpseo_record_audit($post, 'approved', $revision, 'Wizard');
+        }
+    }
+    if (function_exists('flush_rewrite_rules')) { flush_rewrite_rules(false); }
+    $notice = 'LP berhasil dibuat, terbit, dan siap dibuatkan topik.' .
+        (isset($source) && $source === 'local' ? ' Konten dibuat dari data brief (provider AI tidak tersedia).' : '');
     lpseo_wizard_redirect(2, $post, $notice);
 });
 
@@ -355,6 +395,18 @@ function lpseo_wizard_page() {
         echo '<p><label>Jenis <select name="type"><option value="service">Jasa</option><option value="digital">Produk digital</option><option value="physical">Produk fisik</option><option value="amazon">Amazon</option></select></label></p>';
         echo '<p><label>Nomor WhatsApp (opsional) <input type="text" name="whatsapp_number" class="regular-text" placeholder="08123456789"></label></p>';
         echo '<p><label>Ringkasan penawaran (opsional) <textarea name="offer" rows="3" class="large-text"></textarea></label></p>';
+        echo '<fieldset class="lpseo-local-facts"><legend>Data lokal (wajib diisi agar LP tidak kembar antar kota)</legend>';
+        foreach ([
+            'local_area' => ['Area/kawasan layanan', 'text', 'Surakarta, Karanganyar, Sragen'],
+            'local_business_type' => ['Jenis usaha lokal', 'text', 'UMKM kuliner dan ritel'],
+            'local_case' => ['Kasus/portofolio nyata', 'textarea', 'Website untuk kafe di Solo'],
+            'local_price' => ['Kisaran harga (bila disepakati)', 'text', 'Mulai dari ...'],
+            'local_contact' => ['Kontak/alamat (bila boleh dipublikasikan)', 'text', 'WhatsApp / alamat'],
+        ] as $key => $cfg) {
+            echo '<p><label>' . esc_html($cfg[0]) . ' <' . ($cfg[1] === 'textarea' ? 'textarea name="' . $key . '" rows="2" class="large-text" placeholder="' . esc_attr($cfg[2]) . '"></textarea>' :
+                'input type="text" name="' . $key . '" class="regular-text" placeholder="' . esc_attr($cfg[2]) . '">') . '</label></p>';
+        }
+        echo '</fieldset>';
         echo '<p><label>Jumlah price card <select name="pricing_count"><option value="0">Tanpa kartu harga</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label></p>';
         echo '<p><label>Struktur URL (induk) <input type="text" name="parent_path" class="regular-text" placeholder="jasa/seo"></label> ' .
             '<span class="lpseo-hint">Default otomatis dari keyword: /jasa/&lt;layanan&gt;/&lt;kota&gt;/</span></p>';
@@ -365,7 +417,7 @@ function lpseo_wizard_page() {
         $brief = get_post_meta($lp->ID, '_lpseo_brief', true);
         $brief = is_array($brief) ? $brief : [];
         echo '<p><strong>' . esc_html($lp->post_title) . '</strong></p>';
-        echo '<p class="lpseo-hint">Konten sudah dibuat ' . ((($brief['provider'] ?? '') === 'gemini') ? 'dari data brief' : 'dari data brief') . ':</p>';
+        echo '<p class="lpseo-hint">LP sudah terbit dengan URL rapi dan konten siap. Langkah berikutnya: buat topik SILO.</p>';
         echo '<p><a class="button" href="' . esc_url(get_permalink($lp->ID)) . '" target="_blank">' . esc_html('Lihat preview') . '</a> ' .
             '<a class="button" href="' . esc_url(get_edit_post_link($lp->ID, 'raw')) . '">' . esc_html('Edit isi (opsional)') . '</a> ';
         if (!empty(lpseo_settings()['image_model'])) {
@@ -375,7 +427,7 @@ function lpseo_wizard_page() {
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         echo '<input type="hidden" name="action" value="lpseo_wizard_step2"><input type="hidden" name="lp_post_id" value="' . (int) $lp->ID . '">';
         wp_nonce_field(lpseo_wizard_nonce(2, $lp->ID));
-        submit_button('Setujui, terbitkan & buat topik', 'primary');
+        submit_button('Buat topik SILO', 'primary');
         echo '</form>';
     } elseif ($step === 3) {
         $topics = get_post_meta($lp->ID, '_lpseo_topics', true);

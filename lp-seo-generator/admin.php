@@ -817,7 +817,7 @@ add_action('admin_init', function () {
         foreach (['bg_color', 'text_color', 'accent_color'] as $key) {
             if ($has($key)) { $settings[$key] = sanitize_hex_color($input[$key]); }
         }
-        foreach (['semantic_keywords', 'entities', 'brief', 'inquiry_fields',
+        foreach (['keyword_prompt', 'semantic_keywords', 'entities', 'brief', 'inquiry_fields',
             'inquiry_success_text', 'inquiry_success_text_en'] as $key) {
             $settings[$key] = $area($key);
         }
@@ -895,8 +895,9 @@ function lpseo_settings_page() {
         'theme' => ['Tampilan LP default', ['light' => 'Terang (light)', 'dark' => 'Gelap (dark)']],
         'bg_color' => ['Warna latar LP', 'color'], 'text_color' => ['Warna teks LP', 'color'],
         'accent_color' => ['Warna aksen / CTA LP', 'color'],
-        'semantic_keywords' => ['Semantic keyword (satu per baris)', 'textarea'],
-        'entities' => ['Entitas keyword / area (satu per baris)', 'textarea'],
+        'keyword_prompt' => ['Prompt riset keyword & outline (dipakai AI)', 'textarea'],
+        'semantic_keywords' => ['Semantic keyword global (opsional; satu per baris)', 'textarea', 'Otomatis dibuat dari keyword LP bila kosong'],
+        'entities' => ['Entitas keyword / area global (opsional; satu per baris)', 'textarea', 'Otomatis dibuat dari keyword LP bila kosong'],
         'inquiry_enabled' => ['Aktifkan form inquiry di semua LP', ['0' => 'Nonaktif', '1' => 'Aktif']],
         'inquiry_language' => ['Bahasa form inquiry', [
             'auto' => 'Otomatis (ikuti bahasa LP)', 'id-ID' => 'Indonesia', 'en-US' => 'English',
@@ -943,7 +944,7 @@ function lpseo_settings_page() {
     $tab_map = [
         'umum' => ['theme', 'bg_color', 'text_color', 'accent_color', 'brand', 'brief', 'brands'],
         'ai' => ['gemini_model', 'gemini_key', 'router_url', 'router_model', 'router_key', 'image_model', 'image_size'],
-        'keyword' => ['semantic_keywords', 'entities', 'schedule_enabled', 'posts_per_day'],
+        'keyword' => ['keyword_prompt', 'semantic_keywords', 'entities', 'schedule_enabled', 'posts_per_day'],
         'inquiry' => array_values(array_filter(array_keys($fields), static function ($key) {
             return strpos($key, 'inquiry_') === 0 || strpos($key, 'turnstile_') === 0;
         })),
@@ -958,7 +959,15 @@ function lpseo_settings_page() {
         if (is_int($value) || is_float($value)) { $value = (string) $value; }
         $color_defaults = ['bg_color' => '#F8FAFC', 'text_color' => '#0F172A', 'accent_color' => '#A16207'];
         if (isset($color_defaults[$key]) && ($value === '' || !is_string($value))) { $value = $color_defaults[$key]; }
+        $keyword_prompt_default = "You are the keyword strategist for a local SEO landing page. From TARGET_KEYWORD and MARKET, produce:\n" .
+            "1) semantic_keywords: 8-12 buyer-intent variants (cara memilih, biaya, checklist, untuk UMKM, terbaik) without duplicates;\n" .
+            "2) entities: brand, city and nearby areas, service category;\n" .
+            "3) lp_outline: promise -> offer -> proof/process -> pricing -> FAQ -> next step;\n" .
+            "4) support_outline: TOFU, MOFU, BOFU topics that never reuse the primary keyword.\n" .
+            "Return JSON: {\"semantic_keywords\":[],\"entities\":[],\"lp_outline\":[],\"support_outline\":[]}.\n" .
+            "Never invent prices, testimonials, certifications or addresses. Use the LP language.";
         $inquiry_defaults = [
+            'keyword_prompt' => $keyword_prompt_default,
             'inquiry_enabled' => '1', 'inquiry_language' => 'auto',
             'inquiry_title' => 'Minta penawaran', 'inquiry_intro' => 'Ceritakan kebutuhan Anda. Kami akan membalas melalui kontak yang Anda berikan.',
             'inquiry_fields' => "name\nemail\nphone\nmessage", 'inquiry_button_text' => 'Kirim inquiry',
@@ -1008,6 +1017,7 @@ function lpseo_input($group, $key, $definition, $value) {
     $name = esc_attr($group . '[' . $key . ']');
     $value = is_string($value) ? $value : '';
     echo '<tr><th scope="row"><label for="' . $id . '">' . esc_html($label) . '</label></th><td>';
+    $placeholder = isset($definition[2]) && is_string($definition[2]) ? ' placeholder="' . esc_attr($definition[2]) . '"' : '';
     if (is_array($type)) {
         echo '<select id="' . $id . '" name="' . $name . '">';
         foreach ($type as $option => $caption) {
@@ -1015,7 +1025,7 @@ function lpseo_input($group, $key, $definition, $value) {
         }
         echo '</select>';
     } elseif ($type === 'textarea') {
-        echo '<textarea class="large-text" rows="5" id="' . $id . '" name="' . $name . '">' . esc_textarea($value) . '</textarea>';
+        echo '<textarea class="large-text" rows="5" id="' . $id . '" name="' . $name . '"' . $placeholder . '>' . esc_textarea($value) . '</textarea>';
     } elseif ($type === 'color') {
         echo '<input type="color" id="' . $id . '" name="' . $name . '" value="' . esc_attr($value !== '' ? $value : '#F8FAFC') . '" class="lpseo-color">';
     } elseif ($type === 'password') {
@@ -1024,7 +1034,7 @@ function lpseo_input($group, $key, $definition, $value) {
         echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="url" value="' . esc_attr($value) . '" autocomplete="off" spellcheck="false">';
     } else {
         echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="' . esc_attr($type) .
-            '" value="' . esc_attr($value) . '" autocomplete="off">';
+            '" value="' . esc_attr($value) . '"' . $placeholder . ' autocomplete="off">';
     }
     echo '</td></tr>';
 }

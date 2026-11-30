@@ -127,6 +127,33 @@
 .lpseo-section-contact h2,.lpseo-section-contact p{color:#fff}
 .lpseo-section-contact .lpseo-cta{background:#E7B65C;color:#0B1220}
 
+/* SILO support articles use the LP shell */
+.lpseo-support-page{max-width:1200px;margin:0 auto}
+.lpseo-breadcrumb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:22px clamp(16px,4vw,40px) 8px;color:var(--lp-muted);font-size:13px;font-weight:600}
+.lpseo-breadcrumb a{color:var(--lp-navy);text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
+.lpseo-breadcrumb a:hover{text-decoration:underline}
+.lpseo-support-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:24px;padding:0 clamp(16px,4vw,40px)!important}
+.lpseo-article,.lpseo-support-lp,.lpseo-support-related{background:var(--lp-surface);border:1px solid var(--lp-border);border-radius:var(--lp-radius);padding:clamp(20px,4vw,36px);box-shadow:var(--lp-shadow)}
+.lpseo-article-header{padding-bottom:18px;border-bottom:1px solid var(--lp-border);margin-bottom:20px}
+.lpseo-article-header h1{font-family:'Lexend',system-ui,sans-serif;font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.18;margin:8px 0;color:var(--lp-navy)}
+.lpseo-article-body{max-width:78ch}
+.lpseo-article-body h2{font-family:'Lexend',system-ui,sans-serif;font-size:1.4rem;margin:28px 0 10px;color:var(--lp-navy)}
+.lpseo-article-body p{line-height:1.75;margin:12px 0;color:var(--lp-ink)}
+.lpseo-article-body a{color:var(--lp-navy);text-decoration:underline;text-underline-offset:3px}
+.lpseo-article-body a:hover{color:var(--lp-accent)}
+.lpseo-article-back{margin-top:26px;padding-top:18px;border-top:1px solid var(--lp-border)}
+.lpseo-article-back a{display:inline-flex;align-items:center;gap:8px;color:var(--lp-navy);font-weight:700;text-decoration:none;min-height:44px}
+.lpseo-article-back svg{width:18px;height:18px}
+.lpseo-support-side{display:grid;gap:18px;align-content:start}
+.lpseo-support-lp h2,.lpseo-support-related h2{margin:6px 0 10px;font-size:1.25rem;color:var(--lp-navy)}
+.lpseo-support-lp p{color:var(--lp-muted);margin:0 0 16px}
+.lpseo-support-lp .lpseo-cta{width:100%}
+.lpseo-support-related ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.lpseo-support-related li{border-top:1px solid var(--lp-border);padding-top:8px}
+.lpseo-support-related a{color:var(--lp-ink);font-weight:600;text-decoration:none;display:inline-flex;align-items:center;min-height:36px}
+.lpseo-support-related a:hover{color:var(--lp-accent)}
+@media (max-width:820px){.lpseo-support-grid{grid-template-columns:1fr}}
+
 /* Secure inquiry form */
 .lpseo-inquiry{margin:28px 0;padding:clamp(20px,4vw,36px);border:2px solid var(--lp-accent);border-radius:var(--lp-radius);background:var(--lp-surface);box-shadow:var(--lp-shadow);scroll-margin-top:76px}
 .lpseo-inquiry h2{margin:0 0 8px;color:var(--lp-navy);font-family:'Lexend',system-ui,sans-serif}

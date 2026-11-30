@@ -6,6 +6,19 @@
  */
 defined('ABSPATH') || exit;
 
+/** Support articles inherit the LP design system instead of the blog default. */
+add_filter('template_include', function ($template) {
+    if (!is_singular('post')) {
+        return $template;
+    }
+    $post_id = get_queried_object_id();
+    if (!$post_id || !(int) get_post_meta($post_id, '_lpseo_lp_post_id', true)) {
+        return $template;
+    }
+    wp_enqueue_style('lpseo-page', plugins_url('page.css', __FILE__), [], LPSEO_VERSION);
+    return __DIR__ . '/support-template.php';
+}, 98);
+
 /** Topic plan TOFU / MOFU / BOFU for one LP. */
 function lpseo_support_topics(array $brief, $post_id = 0) {
     if ($post_id) {

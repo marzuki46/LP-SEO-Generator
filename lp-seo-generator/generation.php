@@ -711,6 +711,40 @@ function lpseo_keyword_intel(array $brief, array $settings = []) {
         $support_lines[] = strtoupper($topic['funnel']) . ': ' . $topic['keyword'] . ' — ' . $topic['title'];
     }
 
+    // Optional AI refinement using the editable prompt from Settings. Any
+    // provider/error is non-blocking: the deterministic research above is final.
+    if (!empty($settings['keyword_prompt']) && function_exists('lpseo_ai_provider')) {
+        $config = lpseo_ai_provider($brief + ['type' => $type, 'language' => $language], $settings);
+        if (!is_wp_error($config)) {
+            $ai_prompt = trim((string) $settings['keyword_prompt']) .
+                "\n\nTARGET_KEYWORD=" . wp_json_encode($keyword) .
+                "\nMARKET=" . wp_json_encode($market) .
+                "\nLANGUAGE=" . wp_json_encode($language) .
+                "\nReturn only the requested JSON object.";
+            $answer = lpseo_ai_request($config, $ai_prompt);
+            if (!is_wp_error($answer)) {
+                $data = lpseo_decode_json_object($answer);
+                if (!is_wp_error($data) && is_array($data)) {
+                    if (!empty($data['semantic_keywords']) && is_array($data['semantic_keywords'])) {
+                        $semantic = array_values(array_unique(array_merge($semantic, array_filter($data['semantic_keywords'], 'is_string'))));
+                    }
+                    if (!empty($data['entities']) && is_array($data['entities'])) {
+                        $entities = array_values(array_unique(array_merge($entities, array_filter($data['entities'], 'is_string'))));
+                    }
+                    foreach (['lp_outline' => $outline, 'support_outline' => $support_lines] as $result_key => $current) {
+                        if (!empty($data[$result_key])) {
+                            $incoming = is_array($data[$result_key]) ? $data[$result_key] : lpseo_parse_terms($data[$result_key]);
+                            if ($incoming) {
+                                if ($result_key === 'lp_outline') { $outline = array_values(array_filter($incoming, 'is_string')); }
+                                else { $support_lines = array_values(array_filter($incoming, 'is_string')); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     return [
         'keyword' => $keyword, 'market' => $market,
         'semantic' => $semantic, 'entity_list' => $entities,
@@ -773,6 +807,32 @@ function lpseo_readable_ink($hex) {
     $linear = static function ($c) { return $c <= 0.03928 ? $c / 12.92 : pow(($c + 0.055) / 1.055, 2.4); };
     $luminance = 0.2126 * $linear($r) + 0.7152 * $linear($g) + 0.0722 * $linear($b);
     return $luminance > 0.36 ? '#0B1220' : '#FFFFFF';
+}
+
+/** Inline CSS variables for admin-selected brand colors (shared by LP + support views). */
+function lpseo_theme_style_attr(array $settings) {
+    $vars = [];
+    $bg = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($settings['bg_color'] ?? '')) ? (string) $settings['bg_color'] : '';
+    $ink = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($settings['text_color'] ?? '')) ? (string) $settings['text_color'] : '';
+    $accent = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($settings['accent_color'] ?? '')) ? (string) $settings['accent_color'] : '';
+    if ($bg !== '') {
+        $vars['--lp-bg'] = $bg;
+        $vars['--lp-surface'] = lpseo_mix_hex($bg, '#FFFFFF', 0.35) ?: $bg;
+        $vars['--lp-soft'] = lpseo_mix_hex($bg, $ink !== '' ? $ink : '#0F172A', 0.07) ?: $bg;
+    }
+    if ($ink !== '') {
+        $vars['--lp-ink'] = $ink;
+        $vars['--lp-muted'] = lpseo_mix_hex($ink, $bg !== '' ? $bg : '#FFFFFF', 0.28) ?: $ink;
+    }
+    if ($accent !== '') {
+        $vars['--lp-accent'] = $accent;
+        $vars['--lp-accent-ink'] = lpseo_readable_ink($accent);
+        $vars['--lp-focus'] = $accent;
+    }
+    if (!$vars) { return ''; }
+    $parts = [];
+    foreach ($vars as $name => $value) { $parts[] = $name . ':' . $value; }
+    return ' style="' . esc_attr(implode(';', $parts)) . '"';
 }
 
 /** Derive semantic keywords and entities from the brief when the user gives none. */

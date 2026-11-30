@@ -1,9 +1,9 @@
 {
-  "version": "0.4.29",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.29/lp-seo-generator-0.4.29.zip",
+  "version": "0.4.30",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.4.30/lp-seo-generator-0.4.30.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Pengaturan sekarang bertab per fitur (Umum, AI & Gambar, Keyword & SILO, Form Inquiry, Amazon) tanpa kehilangan nilai tab lain.</li><li>Keyword intelligence otomatis saat keyword pertama diisi: semantic keyword, entitas/area, outline LP, dan outline artikel pendukung dibuat lebih dulu, lalu AI menyempurnakan konten.</li><li>Tampilan Inquiry dan semua form diperhalus: radius modern, status badge, kartu filter/detail, dan kontras yang lebih baik.</li></ul>"
+  "changelog": "<ul><li>Tab Keyword kini berisi prompt riset keyword/outline bawaan yang bisa diedit; field semantic/entities memakai placeholder otomatis.</li><li>Semua halaman admin plugin memakai lebar penuh 100%.</li><li>Artikel pendukung SILO memakai template branded mengikuti desain LP (header, breadcrumb, sidebar LP, artikel terkait, CTA, form inquiry, sticky nav).</li></ul>"
 }

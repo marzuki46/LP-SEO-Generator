@@ -193,13 +193,23 @@ function lpseo_generate_image($post_id, array $brief, array $settings) {
 
 /** Available image models from 9Router, cached for 15 minutes. */
 function lpseo_image_models() {
-    $cached = get_transient('lpseo_image_models');
+    return lpseo_router_models('/models/image');
+}
+
+/** Text/chat models from 9Router (/v1/models), cached for 15 minutes. */
+function lpseo_text_models() {
+    return lpseo_router_models('/models');
+}
+
+function lpseo_router_models($path) {
+    $transient = 'lpseo_models_' . md5($path);
+    $cached = get_transient($transient);
     if (is_array($cached)) {
         return $cached;
     }
     $settings = lpseo_settings();
-    $key = isset($settings['router_key']) && is_string($settings['router_key']) ? $settings['router_key'] : '';
-    $url = isset($settings['router_url']) && is_string($settings['router_url']) ? rtrim($settings['router_url'], '/') . '/models/image' : '';
+    $key = lpseo_api_key('router', $settings);
+    $url = isset($settings['router_url']) && is_string($settings['router_url']) && $settings['router_url'] !== '' ? rtrim($settings['router_url'], '/') . $path : '';
     if ($key === '' || $url === '') {
         return [];
     }
@@ -217,7 +227,7 @@ function lpseo_image_models() {
             $models[] = $item['id'];
         }
     }
-    set_transient('lpseo_image_models', $models, 15 * MINUTE_IN_SECONDS);
+    set_transient($transient, $models, 15 * MINUTE_IN_SECONDS);
     return $models;
 }
 

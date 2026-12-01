@@ -1,9 +1,9 @@
 {
-  "version": "0.5.2",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.5.2/lp-seo-generator-0.5.2.zip",
+  "version": "0.5.3",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.5.3/lp-seo-generator-0.5.3.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Artikel support selalu menautkan ke URL LP, tidak pernah ke root domain.</li><li>Link breadcrumb Home dan footer Situs utama di artikel support dihapus.</li></ul>"
+  "changelog": "<ul><li>Daftar model teks 9Router kini mendukung pencarian model Claude.</li><li>Keyword dan UI kini sadar kategori jasa, produk digital, produk fisik, dan Amazon.</li></ul>"
 }

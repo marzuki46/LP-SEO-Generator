@@ -631,6 +631,16 @@ function lpseo_parse_terms($value) {
 }
 
 /** Semantic keywords + entities for LP and support content. */
+function lpseo_category_term($type, $core) {
+    $labels = [
+        'service' => 'layanan ',
+        'digital' => 'produk digital ',
+        'physical' => 'produk ',
+        'amazon' => 'produk terbaik ',
+    ];
+    return ($labels[$type] ?? $labels['service']) . trim((string) $core);
+}
+
 function lpseo_term_sets(array $brief, array $settings) {
     $str = static function ($v) { return is_string($v) ? trim($v) : ''; };
     $keyword = $str($brief['keyword'] ?? '');
@@ -662,11 +672,12 @@ function lpseo_term_sets(array $brief, array $settings) {
         }
     }
 
-    $core = preg_replace('/\b(jasa|pembuatan|lokal|di|untuk)\b/', ' ', strtolower($keyword));
+    $type = $str($brief['type'] ?? 'service');
+    $core = preg_replace('/\b(jasa|pembuatan|lokal|di|untuk|produk|digital|fisik|physical|amazon|review)\b/', ' ', strtolower($keyword));
     $core = trim(preg_replace('/\s+/', ' ', $core));
     if (!$semantic) {
         $semantic = array_values(array_filter(array_unique([
-            $keyword, $market !== '' ? $keyword . ' ' . $market : '', $core !== '' ? 'layanan ' . $core : '',
+            $keyword, $market !== '' ? $keyword . ' ' . $market : '', $core !== '' ? lpseo_category_term($type, $core) : '',
             $core !== '' ? $core . ' profesional' : '', $market,
         ])));
     }
@@ -1050,7 +1061,8 @@ function lpseo_generate_page(array $brief, array $settings) {
     $brief_semantic = lpseo_parse_terms($brief['semantic_keywords'] ?? '');
     $brief_entities = lpseo_parse_terms($brief['entities'] ?? '');
     $lp_variants = \LPSEO\Domain\KeywordResearch::lpKeywords(
-        (string) ($brief['keyword'] ?? ''), (string) ($brief['market'] ?? ''), $language);
+         (string) ($brief['keyword'] ?? ''), (string) ($brief['market'] ?? ''), $language,
+         (string) ($brief['type'] ?? 'service'));
     $term_sets = [
         'semantic' => $brief_semantic ?: ($lp_variants ?: ($intel['semantic'] ?? $fallback_terms['semantic'])),
         'entities' => $brief_entities ?: ($intel['entity_list'] ?? $fallback_terms['entities']),
@@ -1088,7 +1100,7 @@ function lpseo_generate_page(array $brief, array $settings) {
         'Return only a JSON object; every requested section key maps to {heading, paragraphs[], bullets[], items[]}. ' .
         'For the faq section, items must be 6-8 objects {title: question, description: answer}. ' .
         'Follow lp_outline order exactly; support_outline is only the SILO plan and must NOT be written here. ' .
-        'Use only transactional semantic_keywords (jasa, harga, paket, terdekat + city) on this page. ' .
+        'Use only transactional semantic_keywords appropriate to offer_type (service/product/digital/Amazon), plus price/package intent and market. ' .
         'NEVER use informational support_keywords (cara memilih, biaya, checklist, terbaik) here. ' .
         'Use local_facts in the area/proof/pricing/contact sections so this city page is distinct. ' .
         'Rules: paragraphs max ' . \LPSEO\Generation\QualityGate::MAX_PARAGRAPH_WORDS . ' words; no filler sentences; ' .

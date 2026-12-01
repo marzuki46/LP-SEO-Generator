@@ -427,6 +427,16 @@ $gate = LPSEO\Generation\QualityGate::check(['faq' => ['items' => array_fill(0, 
 expect(is_array($gate) && isset($gate['ok']), 'Quality gate available');
 echo "OOP services + LP analysis fixes OK\n";
 
+/* v0.5.3: transactional keyword variants respect the offer category. */
+$digital_kw = LPSEO\Domain\KeywordResearch::lpKeywords('template invoice digital', 'Indonesia', 'id-ID', 'digital');
+$physical_kw = LPSEO\Domain\KeywordResearch::lpKeywords('kopi arabika gayo', 'Indonesia', 'id-ID', 'physical');
+$amazon_kw = LPSEO\Domain\KeywordResearch::lpKeywords('standing desk home office', 'US', 'en-US', 'amazon');
+expect(in_array('produk digital template invoice Indonesia', $digital_kw, true), 'Digital variants use product intent');
+expect(in_array('produk kopi arabika gayo Indonesia', $physical_kw, true), 'Physical variants use product intent');
+expect(in_array('best standing desk home office US', $amazon_kw, true), 'Amazon variants use review intent');
+expect(!in_array('jasa template invoice digital Indonesia', $digital_kw, true), 'Non-service variants do not inject jasa');
+echo "Category-aware keyword variants OK\n";
+
 /* v0.5.1: duplicate LP must be refused with a clear reason. */
 $GLOBALS['posts_override'] = [(object) ['ID' => 7, 'post_name' => 'solo', 'post_title' => 'jasa website solo']];
 $GLOBALS['meta']['_lpseo_brief'] = [
@@ -439,4 +449,3 @@ expect(is_array($dup_url) && $dup_url['type'] === 'url', 'Duplicate URL slot det
 expect(lpseo_find_duplicate_lp('jasa seo surabaya', 'Surabaya', 'jasa/seo', 'surabaya') === [], 'Different city allowed');
 $GLOBALS['posts_override'] = [];
 echo "Duplicate LP guard OK\n";
-

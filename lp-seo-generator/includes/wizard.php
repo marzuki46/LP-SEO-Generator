@@ -444,7 +444,7 @@ function lpseo_wizard_page() {
         echo '<p><label>Jenis <select name="type"><option value="service">Jasa</option><option value="digital">Produk digital</option><option value="physical">Produk fisik</option><option value="amazon">Amazon</option></select></label></p>';
         echo '<p><label>Nomor WhatsApp (opsional) <input type="text" name="whatsapp_number" class="regular-text" placeholder="08123456789"></label></p>';
         echo '<p><label>Ringkasan penawaran (opsional) <textarea name="offer" rows="3" class="large-text"></textarea></label></p>';
-        echo '<fieldset class="lpseo-local-facts"><legend>Data lokal (wajib diisi agar LP tidak kembar antar kota)</legend>';
+        echo '<fieldset class="lpseo-local-facts"><legend>Data pembeda (wajib diisi agar setiap minisite unik)</legend>';
         foreach ([
             'local_area' => ['Area/kawasan layanan', 'text', 'Surakarta, Karanganyar, Sragen'],
             'local_business_type' => ['Jenis usaha lokal', 'text', 'UMKM kuliner dan ritel'],
@@ -458,7 +458,7 @@ function lpseo_wizard_page() {
         echo '</fieldset>';
         echo '<p><label>Jumlah price card <select name="pricing_count"><option value="0">Tanpa kartu harga</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label></p>';
         echo '<p><label>Struktur URL (induk) <input type="text" name="parent_path" class="regular-text" placeholder="jasa/seo"></label> ' .
-            '<span class="lpseo-hint">Default otomatis dari keyword: /jasa/&lt;layanan&gt;/&lt;kota&gt;/</span></p>';
+            '<span class="lpseo-hint">Default otomatis dari keyword dan jenis penawaran; pasar/kota menjadi slug halaman.</span></p>';
         echo '<p><label>Slug halaman <input type="text" name="slug" class="regular-text" placeholder="semarang"></label></p>';
         submit_button('Buat & lanjut ke generate LP', 'primary');
         echo '</form>';

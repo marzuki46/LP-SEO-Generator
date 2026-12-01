@@ -177,7 +177,7 @@ function lpseo_dashboard() {
     }));
     $total = count($pages);
     echo '<div class="wrap lpseo-admin"><h1>' . esc_html('Dashboard LP SEO Generator') . '</h1>';
-    echo '<p class="lpseo-admin-intro">' . esc_html('Kelola landing page jasa lokal, brief, AI draft, review versi, SEO, dan kesiapan CSP dari satu tempat.') . '</p>';
+    echo '<p class="lpseo-admin-intro">' . esc_html('Kelola minisite jasa, produk digital, produk fisik, dan afiliasi Amazon—dari brief, AI draft, review versi, SEO, hingga kesiapan CSP.') . '</p>';
     echo '<p class="lpseo-hint">' . esc_html('Cara pakai: Buat Landing Page → isi data/brief → Simpan → klik Generate LP pada Daftar LP atau panel editor. AI yang menulis seluruh copy LP; Anda cukup memeriksa, menyetujui, dan menerbitkan.') . '</p>';
     echo '<p class="lpseo-admin-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) .
         '">' . esc_html('Buat Landing Page') . '</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-pages')) .
@@ -996,6 +996,13 @@ function lpseo_settings_page() {
                 echo '<option value="' . esc_attr($model_id) . '"' . selected($model_id, (string) $value, false) . '>' . esc_html($model_id) . '</option>';
             }
             echo '</select><p class="lpseo-hint">' . esc_html('Daftar dari /v1/models/image. Model teks tidak menghasilkan gambar.') . '</p></td></tr>';
+        } elseif ($key === 'router_model' && function_exists('lpseo_text_models') && lpseo_text_models()) {
+            lpseo_input('lpseo_settings', $key, [$definition[0], 'text', 'ag/claude-sonnet-5-5', 'lpseo_router_models'], is_string($value) ? $value : '');
+            echo '<tr><th scope="row"></th><td><datalist id="lpseo_router_models">';
+            foreach (lpseo_text_models() as $model_id) {
+                echo '<option value="' . esc_attr($model_id) . '"></option>';
+            }
+            echo '</datalist><span class="lpseo-hint">' . esc_html(count(lpseo_text_models()) . ' model dari /v1/models (termasuk Claude, mis. ag/claude-sonnet-5-5). Ketik untuk mencari.') . '</span></td></tr>';
         } else {
             lpseo_input('lpseo_settings', $key, $definition, $definition[1] === 'password' ? '' : (is_string($value) ? $value : ''));
         }
@@ -1037,8 +1044,9 @@ function lpseo_input($group, $key, $definition, $value) {
     } elseif ($type === 'url') {
         echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="url" value="' . esc_attr($value) . '" autocomplete="off" spellcheck="false">';
     } else {
+        $list = isset($definition[3]) && is_string($definition[3]) ? ' list="' . esc_attr($definition[3]) . '"' : '';
         echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="' . esc_attr($type) .
-            '" value="' . esc_attr($value) . '"' . $placeholder . ' autocomplete="off">';
+            '" value="' . esc_attr($value) . '"' . $placeholder . $list . ' autocomplete="off">';
     }
     echo '</td></tr>';
 }

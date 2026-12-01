@@ -9,6 +9,9 @@ $lpseo_type = isset($lpseo_brief['type']) && is_string($lpseo_brief['type']) ? $
 $lpseo_category = lpseo_category($lpseo_type);
 $lpseo_brand = lpseo_brand($lpseo_brief, $lpseo_settings);
 $lpseo_cta = lpseo_resolve_cta($lpseo_brief, $lpseo_settings);
+if ($lpseo_cta === '' && function_exists('lpseo_inquiry_is_enabled') && lpseo_inquiry_is_enabled(get_the_ID())) {
+    $lpseo_cta = '#lpseo-inquiry';
+}
 $lpseo_cta_rel = $lpseo_type === 'amazon' ? ' rel="sponsored noopener" target="_blank"' : '';
 $lpseo_cover_alt = trim((string) ($lpseo_brief['keyword'] ?? '')) . ($lpseo_brand !== '' ? ' — ' . $lpseo_brand : '');
 $lpseo_theme = isset($lpseo_brief['theme']) && in_array($lpseo_brief['theme'], ['light', 'dark'], true)
@@ -58,10 +61,10 @@ $lpseo_icon_chat = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 $lpseo_icon_arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
 
 $lpseo_labels = $lpseo_english
-    ? ['service' => 'Offer', 'pricing' => 'Pricing', 'faq' => 'FAQ', 'contact' => 'Contact']
-    : ['service' => 'Penawaran', 'pricing' => 'Harga', 'faq' => 'FAQ', 'contact' => 'Hubungi Kami'];
+    ? ['service' => 'Services', 'pricing' => 'Packages', 'faq' => 'FAQ', 'contact' => 'Contact']
+    : ['service' => 'Layanan', 'pricing' => 'Paket', 'faq' => 'FAQ', 'contact' => 'Hubungi Kami'];
 $lpseo_offer_section = array_key_first($lpseo_category['sections']);
-$lpseo_labels = [$lpseo_offer_section => $lpseo_english ? 'Offer' : 'Penawaran'] + $lpseo_labels;
+$lpseo_labels = [$lpseo_offer_section => $lpseo_english ? 'Services' : 'Layanan'] + $lpseo_labels;
 
 $lpseo_products = [];
 if ($lpseo_type === 'amazon') {

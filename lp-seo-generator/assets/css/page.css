@@ -77,6 +77,10 @@
 .lpseo-region-card{display:flex;align-items:center;min-height:58px;padding:12px 14px;border:1px solid var(--lp-border);border-radius:12px;background:var(--lp-surface);color:var(--lp-ink);font-weight:700;box-shadow:0 4px 12px rgba(15,23,42,.04)}
 .lpseo-region-card::before{content:"";width:7px;height:7px;flex:none;margin-right:10px;border-radius:50%;background:var(--lp-accent)}
 .lpseo-region-note{margin:16px 0 0;color:var(--lp-muted);font-size:13px}
+.lpseo-seo-signal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.lpseo-seo-signal-grid>div{padding:18px;border:1px solid var(--lp-border);border-radius:12px;background:var(--lp-soft)}
+.lpseo-seo-signal-grid h3{font-family:'Lexend',system-ui,sans-serif;color:var(--lp-navy);font-size:1rem}
+.lpseo-seo-signals{color:var(--lp-muted);margin:0;line-height:1.65}
 
 /* Sections from generator */
 .lpseo-section{background:var(--lp-surface);border:0;border-top:1px solid var(--lp-border);border-radius:0;padding:clamp(28px,5vw,54px) clamp(4px,2vw,18px);margin:0;scroll-margin-top:76px;box-shadow:none}

@@ -434,11 +434,18 @@ function lpseo_wizard_page() {
         }
         echo '</select></label></p>';
         echo '<p><label>Keyword target <input type="text" name="keyword" class="regular-text" required placeholder="jasa pembuatan website di Solo"></label></p>';
-        // Keyword intelligence runs on first keyword entry and is stored with the brief.
-        foreach (['semantic_keywords', 'entities', 'lp_outline', 'support_outline'] as $intel_field) {
-            echo '<input type="hidden" name="' . esc_attr($intel_field) . '" value="">';
+        // Keyword intelligence runs on first keyword entry and is reviewed before copy/design.
+        echo '<details class="lpseo-outline-preview"><summary>1. Tinjau kerangka SEO sebelum membuat konten</summary>';
+        echo '<p class="lpseo-hint lpseo-intel-hint">Alur generator: riset keyword → outline LP dan support → copywriting → desain LP. Field ini diisi otomatis dari keyword dan bisa Anda koreksi sebelum generate.</p>';
+        foreach ([
+            'semantic_keywords' => ['Semantic keyword transaksional', 4],
+            'entities' => ['Entitas dan wilayah terkait', 4],
+            'lp_outline' => ['Kerangka pembahasan LP', 6],
+            'support_outline' => ['Kerangka artikel support (TOFU/MOFU/BOFU)', 6],
+        ] as $intel_field => $intel_config) {
+            echo '<p><label>' . esc_html($intel_config[0]) . '<textarea name="' . esc_attr($intel_field) . '" rows="' . (int) $intel_config[1] . '" readonly></textarea></label></p>';
         }
-        echo '<p class="lpseo-hint lpseo-intel-hint">Semantic keyword, entitas, dan outline dibuat otomatis dari keyword, lalu AI menyempurnakan konten LP dan artikel.</p>';
+        echo '</details>';
         echo '<p class="lpseo-duplicate-warning" role="alert" aria-live="polite"></p>';
         echo '<p><label>Kota <input type="text" name="market" class="regular-text" required placeholder="Solo"></label></p>';
         echo '<p><label>Jenis <select name="type"><option value="service">Jasa</option><option value="digital">Produk digital</option><option value="physical">Produk fisik</option><option value="amazon">Amazon</option></select></label></p>';

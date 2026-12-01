@@ -813,18 +813,36 @@ function lpseo_keyword_intel(array $brief, array $settings = []) {
 /** Append a compact area/entity block when terms are missing from generated copy. */
 function lpseo_append_terms_section($html, array $terms) {
     $missing = [];
+    $all_entities = isset($terms['entities']) && is_array($terms['entities']) ? $terms['entities'] : [];
     foreach (($terms['entities'] ?? []) as $term) {
+        // Do not render a generic core phrase as a fake "area" chip. Real
+        // coverage is rendered by the regional map in the LP template.
+        if (count($all_entities) <= 3) { continue; }
         if (is_string($term) && trim($term) !== '' && stripos((string) $html, $term) === false) {
             $missing[] = trim($term);
         }
     }
-    if (!$missing) { return $html; }
-    $section = '<section class="lpseo-section lpseo-section-area" id="lpseo-area"><h2>' .
-        esc_html('Area layanan dan entitas lokal') . '</h2><ul class="lpseo-entity-chips">';
-    foreach (array_slice(array_values(array_unique($missing)), 0, 20) as $term) {
-        $section .= '<li>' . esc_html($term) . '</li>';
+    $semantic_missing = [];
+    foreach (($terms['semantic'] ?? $terms['semantic_keywords'] ?? []) as $term) {
+        if (is_string($term) && trim($term) !== '' && stripos((string) $html, $term) === false) {
+            $semantic_missing[] = trim($term);
+        }
     }
-    $section .= '</ul></section>' . "\n";
+    if (!$missing && !$semantic_missing) { return $html; }
+    $section = '<section class="lpseo-section lpseo-section-area" id="lpseo-area"><h2>' .
+        esc_html('Konteks wilayah dan fokus layanan') . '</h2><div class="lpseo-seo-signal-grid">';
+    if ($semantic_missing) {
+        $section .= '<div><h3>' . esc_html('Fokus pembahasan') . '</h3><p class="lpseo-seo-signals">' .
+            esc_html('Pembahasan disusun untuk membantu pembaca memahami ' . implode(', ', array_slice(array_values(array_unique($semantic_missing)), 0, 4)) . ' secara praktis dan relevan dengan kebutuhannya.') . '</p></div>';
+    }
+    if ($missing) {
+        $section .= '<div><h3>' . esc_html('Wilayah terkait') . '</h3><ul class="lpseo-entity-chips">';
+        foreach (array_slice(array_values(array_unique($missing)), 0, 20) as $term) {
+            $section .= '<li>' . esc_html($term) . '</li>';
+        }
+        $section .= '</ul></div>';
+    }
+    $section .= '</div></section>' . "\n";
     return $html . $section;
 }
 
@@ -1103,6 +1121,7 @@ function lpseo_generate_page(array $brief, array $settings) {
         'Use only transactional semantic_keywords appropriate to offer_type (service/product/digital/Amazon), plus price/package intent and market. ' .
         'NEVER use informational support_keywords (cara memilih, biaya, checklist, terbaik) here. ' .
         'Use local_facts in the area/proof/pricing/contact sections so this city page is distinct. ' .
+        'Use semantic_keywords and entities naturally in relevant headings, paragraphs, bullets and FAQ; do not dump keywords or hide them. ' .
         'Rules: paragraphs max ' . \LPSEO\Generation\QualityGate::MAX_PARAGRAPH_WORDS . ' words; no filler sentences; ' .
         'total ' . LPSEO_MIN_WORDS . '-700 words (target ' . LPSEO_TARGET_WORDS . '); benefit-led headings; scannable bullets/cards. ' .
         'Never invent prices, testimonials, certifications, addresses, contact details or results. ' .

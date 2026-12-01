@@ -445,6 +445,7 @@ function lpseo_wizard_page() {
         echo '<p><label>Nomor WhatsApp (opsional) <input type="text" name="whatsapp_number" class="regular-text" placeholder="08123456789"></label></p>';
         echo '<p><label>Ringkasan penawaran (opsional) <textarea name="offer" rows="3" class="large-text"></textarea></label></p>';
         echo '<fieldset class="lpseo-local-facts"><legend>Data pembeda (wajib diisi agar setiap minisite unik)</legend>';
+        echo '<p><button type="button" class="button" id="lpseo-wizard-suggest">✨ Isi data pembeda dengan AI</button> <span class="lpseo-suggest-status" role="status" aria-live="polite"></span></p>';
         foreach ([
             'local_area' => ['Area/kawasan layanan', 'text', 'Surakarta, Karanganyar, Sragen'],
             'local_business_type' => ['Jenis usaha lokal', 'text', 'UMKM kuliner dan ritel'],

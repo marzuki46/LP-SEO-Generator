@@ -103,7 +103,7 @@ add_action('admin_enqueue_scripts', function ($hook) {
             'done' => 'Saran terisi pada field kosong. Tinjau dan edit sebelum menyimpan.',
             'intel' => 'Semantic keyword, entitas, dan outline otomatis sudah dibuat dari keyword.',
             'nothing' => 'Tidak ada saran baru.',
-            'local' => ' (saran lokal: provider AI belum terkonfigurasi).',
+            'local' => ' (provider AI belum merespons; saran lokal dipakai. Tinjau sebelum menerbitkan).',
         ],
     ]);
 });
@@ -1486,7 +1486,8 @@ add_action('wp_ajax_lpseo_suggest', function () {
     }
     $raw = isset($_POST['lpseo_brief']) && is_array($_POST['lpseo_brief']) ? wp_unslash($_POST['lpseo_brief']) : [];
     $brief = [];
-    foreach (['keyword', 'market', 'brand', 'offer', 'type', 'framework', 'language', 'provider', 'cta', 'seo_title', 'seo_description'] as $key) {
+    foreach (['keyword', 'market', 'brand', 'offer', 'type', 'framework', 'language', 'provider', 'cta', 'seo_title', 'seo_description',
+        'local_area', 'local_business_type', 'local_case', 'local_price', 'local_contact'] as $key) {
         $value = $raw[$key] ?? '';
         $brief[$key] = is_string($value) ? $value : '';
     }

@@ -1225,6 +1225,16 @@ function lpseo_suggest_fallback(array $brief, array $settings, $post_title = '')
     if ($pricing_hint !== '' && array_key_exists('pricing', $suggestion['category_fields'])) {
         $suggestion['category_fields']['pricing'] = trim($pricing_hint);
     }
+    $suggestion['local_facts'] = [
+        'local_area' => $str($brief['local_area'] ?? '') !== '' ? $str($brief['local_area'] ?? '') : $market,
+        'local_business_type' => $str($brief['local_business_type'] ?? '') !== ''
+            ? $str($brief['local_business_type'] ?? '')
+            : ($language === 'en-US' ? 'Target businesses in ' . $market : 'Usaha lokal di ' . $market),
+        'local_case' => $str($brief['local_case'] ?? '') !== '' ? $str($brief['local_case'] ?? '')
+            : ($language === 'en-US' ? 'AI draft — verify with a real case before publishing.' : 'Draf AI — verifikasi dengan kasus nyata sebelum diterbitkan.'),
+        'local_price' => $str($brief['local_price'] ?? ''),
+        'local_contact' => $str($brief['local_contact'] ?? ''),
+    ];
     $suggestion['source'] = 'local';
     return lpseo_apply_keyword_intel($suggestion, $settings);
 }
@@ -1256,6 +1266,13 @@ function lpseo_suggest_brief(array $brief, array $settings, $post_title = '') {
             'cta' => $str($brief['cta'] ?? ''),
             'seo_title' => $str($brief['seo_title'] ?? ''),
             'seo_description' => $str($brief['seo_description'] ?? ''),
+            'local_facts' => [
+                'local_area' => $str($brief['local_area'] ?? ''),
+                'local_business_type' => $str($brief['local_business_type'] ?? ''),
+                'local_case' => $str($brief['local_case'] ?? ''),
+                'local_price' => $str($brief['local_price'] ?? ''),
+                'local_contact' => $str($brief['local_contact'] ?? ''),
+            ],
         ],
         'category_field_keys' => $category_keys,
         'global_brief' => isset($settings['brief']) && is_string($settings['brief']) ? $settings['brief'] : '',
@@ -1269,7 +1286,8 @@ function lpseo_suggest_brief(array $brief, array $settings, $post_title = '') {
         'framework (one of aida,pas,fab), seo_title, seo_description, ' .
         'semantic_keywords, entities, lp_outline and support_outline (newline-separated keyword research and section/topic outlines; ' .
         'always derive them from the supplied keyword and market), ' .
-        'and category_fields (object mapping each supplied category_field_keys key to a short suggestion or empty string). ' .
+        'and category_fields (object mapping each supplied category_field_keys key to a short suggestion or empty string), ' .
+        'and local_facts (object with local_area, local_business_type, local_case, local_price, local_contact). ' .
         'Outlines must be planned before full copy. Suggestions are advisory for the user to verify. Never invent prices, testimonials, certifications, addresses, ' .
         'contact details, Amazon products, affiliate URLs, or results. Leave pricing/proof/coverage/catalog empty unless supplied. ' .
         'Do not change existing non-empty values; only fill gaps. ' . wp_json_encode($context);
@@ -1305,6 +1323,7 @@ function lpseo_sanitize_suggestion(array $doc, $type, array $category_keys, $lan
         'language' => $language === 'en-US' ? 'en-US' : 'id-ID',
         'framework' => in_array($doc['framework'] ?? '', ['aida', 'pas', 'fab'], true) ? $doc['framework'] : '',
         'category_fields' => [],
+        'local_facts' => [],
     ];
     // Keep supplied type; only accept known category keys.
     if (isset($doc['type']) && is_string($doc['type']) &&
@@ -1323,6 +1342,10 @@ function lpseo_sanitize_suggestion(array $doc, $type, array $category_keys, $lan
             $value = '';
         }
         $suggestion['category_fields'][$key] = $value;
+    }
+    $local = isset($doc['local_facts']) && is_array($doc['local_facts']) ? $doc['local_facts'] : [];
+    foreach (['local_area', 'local_business_type', 'local_case', 'local_price', 'local_contact'] as $key) {
+        $suggestion['local_facts'][$key] = sanitize_textarea_field($pick($local[$key] ?? ''));
     }
     return $suggestion;
 }

@@ -26,7 +26,7 @@
             applyPriceCards();
         }
 
-        var btn = document.getElementById('lpseo-suggest');
+        var btn = document.getElementById('lpseo-suggest') || document.getElementById('lpseo-wizard-suggest');
         var statusEl = document.querySelector('.lpseo-suggest-status');
         var cfg = window.lpseoAdmin || {};
         var i18n = cfg.i18n || {};
@@ -64,7 +64,8 @@
             data.append('post_id', postId ? postId.value : '');
             var typeEl = field('type');
             var currentType = typeEl ? typeEl.value : 'service';
-            ['keyword', 'market', 'brand', 'offer', 'type', 'framework', 'language', 'provider', 'cta', 'seo_title', 'seo_description']
+            ['keyword', 'market', 'brand', 'offer', 'type', 'framework', 'language', 'provider', 'cta', 'seo_title', 'seo_description',
+                'local_area', 'local_business_type', 'local_case', 'local_price', 'local_contact']
                 .forEach(function (k) { var el = field(k); if (el) { data.append('lpseo_brief[' + k + ']', el.value); } });
 
             fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: data })
@@ -81,6 +82,8 @@
                         .forEach(function (k) { if (setField(k, s[k])) { changed = true; } });
                     var cf = s.category_fields || {};
                     Object.keys(cf).forEach(function (k) { if (setField(currentType + '_' + k, cf[k])) { changed = true; } });
+                    var lf = s.local_facts || {};
+                    Object.keys(lf).forEach(function (k) { if (setField(k, lf[k])) { changed = true; } });
                     var done = changed ? (i18n.done || '') : (i18n.nothing || '');
                     if (s.source === 'local') { done += ' ' + (i18n.local || '').trim(); }
                     setStatus(done);

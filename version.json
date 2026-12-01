@@ -1,9 +1,9 @@
 {
-  "version": "0.5.4",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.5.4/lp-seo-generator-0.5.4.zip",
+  "version": "0.5.5",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.5.5/lp-seo-generator-0.5.5.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Tombol AI mengisi data pembeda minisite: area, jenis usaha, dan draft kasus dengan fallback aman.</li><li>Status fallback kini menjelaskan ketika provider AI tidak merespons.</li></ul>"
+  "changelog": "<ul><li>Desain LP diperbarui dengan hero editorial, section yang lebih bersih, dan footer profesional.</li><li>Prompt gambar diperkuat agar tidak menghasilkan teks, logo, atau watermark.</li></ul>"
 }

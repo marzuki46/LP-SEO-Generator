@@ -201,14 +201,24 @@ if (!$lpseo_seo_plugin) {
 
   <?php echo lpseo_inquiry_form_html(get_the_ID()); ?>
 
-  <footer class="lpseo-footer">
-    <div><strong><?php echo esc_html($lpseo_brand); ?></strong><p><?php echo esc_html($lpseo_brief['keyword'] ?? ''); ?></p></div>
-    <div>
+  <footer class="lpseo-footer" aria-label="<?php echo esc_attr($lpseo_english ? 'Site footer' : 'Footer situs'); ?>">
+    <div class="lpseo-footer-brand">
+      <span class="lpseo-footer-kicker"><?php echo esc_html($lpseo_english ? 'A focused offer by' : 'Penawaran dari'); ?></span>
+      <strong><?php echo esc_html($lpseo_brand !== '' ? $lpseo_brand : get_bloginfo('name')); ?></strong>
+      <p><?php echo esc_html($lpseo_brief['keyword'] ?? ''); ?></p>
+    </div>
+    <nav class="lpseo-footer-nav" aria-label="<?php echo esc_attr($lpseo_english ? 'Footer navigation' : 'Navigasi footer'); ?>">
+      <span class="lpseo-footer-heading"><?php echo esc_html($lpseo_english ? 'Explore' : 'Jelajahi'); ?></span>
       <?php foreach (array_slice($lpseo_links, 1, 3, true) as $lpseo_label => $lpseo_url) : ?>
         <p><a href="<?php echo esc_url($lpseo_url); ?>"><?php echo esc_html($lpseo_label); ?></a></p>
       <?php endforeach; ?>
+    </nav>
+    <div class="lpseo-footer-action">
+      <span class="lpseo-footer-heading"><?php echo esc_html($lpseo_english ? 'Continue' : 'Lanjutkan'); ?></span>
+      <?php if ($lpseo_cta !== '') : ?><a class="lpseo-footer-cta" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?> <?php echo $lpseo_icon_arrow; ?></a><?php endif; ?>
+      <a class="lpseo-footer-home" href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html($lpseo_english ? 'Main website' : 'Situs utama'); ?></a>
     </div>
-    <div><a href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html($lpseo_english ? 'Main website' : 'Situs utama'); ?></a></div>
+    <div class="lpseo-footer-bottom"><span>© <?php echo esc_html(gmdate('Y')); ?> <?php echo esc_html($lpseo_brand !== '' ? $lpseo_brand : get_bloginfo('name')); ?></span><span><?php echo esc_html($lpseo_english ? 'Clear information. Confident next steps.' : 'Informasi jelas. Langkah berikutnya lebih yakin.'); ?></span></div>
   </footer>
 </div>
 

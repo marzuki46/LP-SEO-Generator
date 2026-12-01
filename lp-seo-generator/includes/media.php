@@ -23,13 +23,13 @@ function lpseo_image_prompt(array $brief, array $settings, $brand = '') {
         return $custom;
     }
     $parts = [
-        'Editorial website hero image for a local service landing page.',
+        'Editorial website hero image for a polished ' . ($category['label'] ?? 'offer') . ' landing page.',
         'Brand: ' . ($brand !== '' ? $brand : ($str($brief['brand'] ?? '') !== '' ? $str($brief['brand'] ?? '') : 'neutral')),
         'Topic: ' . ($str($brief['keyword'] ?? '') !== '' ? $str($brief['keyword'] ?? '') : 'local business website'),
         'Market: ' . ($str($brief['market'] ?? '') !== '' ? $str($brief['market'] ?? '') : 'local'),
         'Offer: ' . ($str($brief['offer'] ?? '') !== '' ? $str($brief['offer'] ?? '') : 'professional local service'),
         trim($facts_text),
-        'Clean modern composition, ample negative space for headline, natural light, authentic, no text overlay, no logos, no people in branded uniforms, no invented credentials.',
+        'Clean modern composition, ample negative space for headline, natural light, authentic, absolutely no text, letters, words, labels, watermarks, logos, or UI elements, no people in branded uniforms, no invented credentials.',
         'Photojournalistic style, realistic, high detail, 16:9 hero crop-safe.',
     ];
     return implode(' ', array_filter($parts, static function ($p) { return $p !== ''; }));

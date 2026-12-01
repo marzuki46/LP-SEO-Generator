@@ -846,6 +846,23 @@ function lpseo_append_terms_section($html, array $terms) {
     return $html . $section;
 }
 
+/** Natural SEO opening: target keyword and verified regional coverage appear early. */
+function lpseo_local_intro(array $brief) {
+    $keyword = trim((string) ($brief['keyword'] ?? ''));
+    $market = trim((string) ($brief['market'] ?? ''));
+    if ($keyword === '' || $market === '') { return ''; }
+    $region = function_exists('lpseo_region_areas') ? lpseo_region_areas($market) : ['items' => []];
+    $items = array_values(array_filter(array_map('trim', (array) ($region['items'] ?? []))));
+    $coverage = $items ? implode(', ', array_slice($items, 0, 12)) : trim((string) ($brief['local_area'] ?? $market));
+    $market_phrase = stripos($keyword, $market) === false ? ' di ' . $market : '';
+    if (($brief['language'] ?? 'id-ID') === 'en-US') {
+        $ending = count($items) > 12 ? ', and other areas.' : '.';
+        return '<p class="lpseo-seo-intro">We provide <strong>' . esc_html($keyword) . '</strong> in ' . esc_html($market) . ', covering ' . esc_html($coverage) . $ending . ' Review the scope, process, and next step before requesting an offer.</p>';
+    }
+    $ending = count($items) > 12 ? ', dan wilayah lainnya.' : '.';
+    return '<p class="lpseo-seo-intro">Kami melayani <strong>' . esc_html($keyword) . '</strong>' . esc_html($market_phrase) . ', meliputi wilayah kecamatan se-' . esc_html($market) . ' antara lain: ' . esc_html($coverage) . $ending . ' Silakan pelajari lingkup, proses, dan langkah berikutnya sebelum meminta penawaran.</p>';
+}
+
 /** Blend two #RRGGBB colors; used to keep card surfaces in sync with custom brand colors. */
 function lpseo_mix_hex($first, $second, $percent) {
     $parse = static function ($hex) {
@@ -1045,7 +1062,7 @@ function lpseo_generate_page(array $brief, array $settings) {
         $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
         $html = lpseo_append_terms_section($html, lpseo_term_sets($brief, $settings));
         $GLOBALS['lpseo_last_generation_source'] = 'local';
-        return "<!-- wp:html -->\n" . $html . '<!-- /wp:html -->';
+        return "<!-- wp:html -->\n" . lpseo_local_intro($brief) . $html . '<!-- /wp:html -->';
     }
 
     $type = isset($brief['type']) && is_string($brief['type']) ? $brief['type'] : 'service';
@@ -1151,7 +1168,7 @@ function lpseo_generate_page(array $brief, array $settings) {
     $html = lpseo_inject_cta($html, lpseo_cta_html($brief + ['type' => $type, 'language' => $language], $settings));
     $html = lpseo_append_terms_section($html, $term_sets);
     $GLOBALS['lpseo_last_generation_source'] = 'ai';
-    return "<!-- wp:html -->\n" . $html . '<!-- /wp:html -->';
+    return "<!-- wp:html -->\n" . lpseo_local_intro($brief) . $html . '<!-- /wp:html -->';
 }
 
 /* --------------------------------------------------------------------------

@@ -17,6 +17,10 @@ function lpseo_region_areas($market) {
             'title' => 'Kabupaten/kota sekitar Surakarta', 'mode' => 'surrounding',
             'items' => ['Kota Surakarta', 'Kabupaten Karanganyar', 'Kabupaten Sragen', 'Kabupaten Sukoharjo', 'Kabupaten Wonogiri', 'Kabupaten Boyolali', 'Kabupaten Klaten'],
         ],
+        'sukoharjo' => [
+            'title' => 'Kecamatan di Kabupaten Sukoharjo', 'mode' => 'districts',
+            'items' => ['Baki', 'Bendosari', 'Bulu', 'Gatak', 'Grogol', 'Kartasura', 'Mojolaban', 'Nguter', 'Polokarto', 'Sukoharjo', 'Tawangsari', 'Weru'],
+        ],
         'semarang' => [
             'title' => 'Kabupaten/kota sekitar Semarang', 'mode' => 'surrounding',
             'items' => ['Kota Semarang', 'Kabupaten Semarang', 'Kabupaten Kendal', 'Kabupaten Demak', 'Kabupaten Grobogan', 'Kota Salatiga'],

@@ -86,6 +86,9 @@ $lpseo_links[$lpseo_english ? 'Blog' : 'Blog'] = '#lpseo-related';
 $lpseo_local_area = $lpseo_str($lpseo_brief['local_area'] ?? '');
 $lpseo_business_type = $lpseo_str($lpseo_brief['local_business_type'] ?? '');
 $lpseo_region = function_exists('lpseo_region_areas') ? lpseo_region_areas($lpseo_market) : ['title' => '', 'items' => []];
+$lpseo_footer_pitch = $lpseo_english
+    ? 'A clear, practical path to move from research to the next confident step.'
+    : 'Bantu bisnis Anda tampil lebih jelas, dipercaya, dan mudah dihubungi oleh calon pelanggan.';
 if ($lpseo_local_area !== '' || $lpseo_market !== '' || $lpseo_business_type !== '') {
     $lpseo_links[$lpseo_english ? 'Area' : 'Wilayah'] = '#lpseo-region-list';
 }
@@ -230,6 +233,7 @@ if (!$lpseo_seo_plugin) {
       <span class="lpseo-footer-kicker"><?php echo esc_html($lpseo_english ? 'A focused offer by' : 'Penawaran dari'); ?></span>
       <strong><?php echo esc_html($lpseo_brand !== '' ? $lpseo_brand : get_bloginfo('name')); ?></strong>
       <p><?php echo esc_html($lpseo_brief['keyword'] ?? ''); ?></p>
+      <p class="lpseo-footer-pitch"><?php echo esc_html($lpseo_footer_pitch); ?></p>
     </div>
     <nav class="lpseo-footer-nav" aria-label="<?php echo esc_attr($lpseo_english ? 'Footer navigation' : 'Navigasi footer'); ?>">
       <span class="lpseo-footer-heading"><?php echo esc_html($lpseo_english ? 'Explore' : 'Jelajahi'); ?></span>
@@ -242,7 +246,7 @@ if (!$lpseo_seo_plugin) {
       <?php if ($lpseo_cta !== '') : ?><a class="lpseo-footer-cta" href="<?php echo esc_url($lpseo_cta); ?>"<?php echo $lpseo_cta_rel; ?>><?php echo esc_html($lpseo_category['cta'][$lpseo_english ? 1 : 0]); ?> <?php echo $lpseo_icon_arrow; ?></a><?php endif; ?>
       <a class="lpseo-footer-home" href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html($lpseo_english ? 'Main website' : 'Situs utama'); ?></a>
     </div>
-    <div class="lpseo-footer-bottom"><span>© <?php echo esc_html(gmdate('Y')); ?> <?php echo esc_html($lpseo_brand !== '' ? $lpseo_brand : get_bloginfo('name')); ?></span><span><?php echo esc_html($lpseo_english ? 'Clear information. Confident next steps.' : 'Informasi jelas. Langkah berikutnya lebih yakin.'); ?></span></div>
+    <div class="lpseo-footer-bottom"><a href="<?php echo esc_url(home_url('/')); ?>">© <?php echo esc_html(gmdate('Y')); ?> <?php echo esc_html($lpseo_brand !== '' ? $lpseo_brand : get_bloginfo('name')); ?></a><span><?php echo esc_html($lpseo_english ? 'Clear information. Confident next steps.' : 'Informasi jelas. Langkah berikutnya lebih yakin.'); ?></span></div>
   </footer>
 </div>
 

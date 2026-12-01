@@ -442,6 +442,8 @@ $wonogiri_regions = lpseo_region_areas('Wonogiri');
 $solo_regions = lpseo_region_areas('Solo');
 expect(count($wonogiri_regions['items']) === 25 && in_array('Pracimantoro', $wonogiri_regions['items'], true), 'Wonogiri district coverage map');
 expect(count($solo_regions['items']) === 7 && in_array('Kabupaten Karanganyar', $solo_regions['items'], true), 'Solo surrounding coverage map');
+$intro = lpseo_local_intro(['keyword' => 'jasa pembuatan website Wonogiri', 'market' => 'Wonogiri', 'language' => 'id-ID']);
+expect(strpos($intro, 'jasa pembuatan website Wonogiri') !== false && strpos($intro, 'Baturetno') !== false, 'Natural regional SEO intro');
 echo "Regional coverage maps OK\n";
 
 /* v0.5.1: duplicate LP must be refused with a clear reason. */

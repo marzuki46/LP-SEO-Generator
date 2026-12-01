@@ -1,9 +1,9 @@
 {
-  "version": "0.5.5",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.5.5/lp-seo-generator-0.5.5.zip",
+  "version": "0.5.6",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.5.6/lp-seo-generator-0.5.6.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Desain LP diperbarui dengan hero editorial, section yang lebih bersih, dan footer profesional.</li><li>Prompt gambar diperkuat agar tidak menghasilkan teks, logo, atau watermark.</li></ul>"
+  "changelog": "<ul><li>Wilayah tampil sebagai kartu cakupan: 25 kecamatan Wonogiri atau kabupaten/kota sekitar Solo dan kota lain.</li><li>Menu Blog dan kartu artikel support ditambahkan ke LP.</li></ul>"
 }

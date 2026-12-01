@@ -437,6 +437,13 @@ expect(in_array('best standing desk home office US', $amazon_kw, true), 'Amazon 
 expect(!in_array('jasa template invoice digital Indonesia', $digital_kw, true), 'Non-service variants do not inject jasa');
 echo "Category-aware keyword variants OK\n";
 
+/* v0.5.6: regional coverage cards use explicit district/surrounding-area maps. */
+$wonogiri_regions = lpseo_region_areas('Wonogiri');
+$solo_regions = lpseo_region_areas('Solo');
+expect(count($wonogiri_regions['items']) === 25 && in_array('Pracimantoro', $wonogiri_regions['items'], true), 'Wonogiri district coverage map');
+expect(count($solo_regions['items']) === 7 && in_array('Kabupaten Karanganyar', $solo_regions['items'], true), 'Solo surrounding coverage map');
+echo "Regional coverage maps OK\n";
+
 /* v0.5.1: duplicate LP must be refused with a clear reason. */
 $GLOBALS['posts_override'] = [(object) ['ID' => 7, 'post_name' => 'solo', 'post_title' => 'jasa website solo']];
 $GLOBALS['meta']['_lpseo_brief'] = [

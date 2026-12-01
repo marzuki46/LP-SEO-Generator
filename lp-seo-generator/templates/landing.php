@@ -71,6 +71,8 @@ if ($lpseo_type === 'amazon') {
 }
 
 $lpseo_content = get_the_content();
+$lpseo_related = class_exists('LPSEO\\Support\\SupportService')
+    ? \LPSEO\Support\SupportService::relatedForLp(get_the_ID(), 6) : [];
 $lpseo_links = [($lpseo_english ? 'Home' : 'Beranda') => get_permalink()];
 foreach ($lpseo_labels as $lpseo_section => $lpseo_label) {
     if (strpos($lpseo_content, 'id="lpseo-' . $lpseo_section . '"') !== false) {
@@ -79,6 +81,13 @@ foreach ($lpseo_labels as $lpseo_section => $lpseo_label) {
 }
 if ($lpseo_products) {
     $lpseo_links[$lpseo_english ? 'Products' : 'Produk'] = '#lpseo-products';
+}
+$lpseo_links[$lpseo_english ? 'Blog' : 'Blog'] = '#lpseo-related';
+$lpseo_local_area = $lpseo_str($lpseo_brief['local_area'] ?? '');
+$lpseo_business_type = $lpseo_str($lpseo_brief['local_business_type'] ?? '');
+$lpseo_region = function_exists('lpseo_region_areas') ? lpseo_region_areas($lpseo_market) : ['title' => '', 'items' => []];
+if ($lpseo_local_area !== '' || $lpseo_market !== '' || $lpseo_business_type !== '') {
+    $lpseo_links[$lpseo_english ? 'Area' : 'Wilayah'] = '#lpseo-region-list';
 }
 
 $lpseo_seo_plugin = lpseo_seo_plugin_active();
@@ -153,6 +162,26 @@ if (!$lpseo_seo_plugin) {
   </section>
   <?php endif; ?>
 
+  <?php if ($lpseo_local_area !== '' || $lpseo_market !== '' || $lpseo_business_type !== '') : ?>
+  <section class="lpseo-region" id="lpseo-region" aria-labelledby="lpseo-region-title">
+    <div><p class="lpseo-eyebrow"><?php echo esc_html($lpseo_english ? 'Local context' : 'Konteks wilayah'); ?></p><h2 id="lpseo-region-title"><?php echo esc_html($lpseo_english ? 'Serving the right area' : 'Wilayah dan konteks layanan'); ?></h2></div>
+    <div class="lpseo-region-grid">
+      <?php if ($lpseo_market !== '') : ?><div><span><?php echo esc_html($lpseo_english ? 'Target market' : 'Pasar target'); ?></span><strong><?php echo esc_html($lpseo_market); ?></strong></div><?php endif; ?>
+      <?php if ($lpseo_local_area !== '') : ?><div><span><?php echo esc_html($lpseo_english ? 'Coverage area' : 'Area/kawasan'); ?></span><strong><?php echo esc_html($lpseo_local_area); ?></strong></div><?php endif; ?>
+      <?php if ($lpseo_business_type !== '') : ?><div><span><?php echo esc_html($lpseo_english ? 'For businesses like' : 'Cocok untuk'); ?></span><strong><?php echo esc_html($lpseo_business_type); ?></strong></div><?php endif; ?>
+    </div>
+  </section>
+  <?php endif; ?>
+  <?php if (!empty($lpseo_region['items'])) : ?>
+  <section class="lpseo-region-list" aria-labelledby="lpseo-region-list-title">
+    <div class="lpseo-section-heading"><div><p class="lpseo-eyebrow"><?php echo esc_html($lpseo_english ? 'Coverage map' : 'Cakupan wilayah'); ?></p><h2 id="lpseo-region-list-title"><?php echo esc_html($lpseo_region['title']); ?></h2></div><span class="lpseo-region-count"><?php echo esc_html(count($lpseo_region['items']) . ' ' . ($lpseo_region['mode'] === 'districts' ? ($lpseo_english ? 'districts' : 'kecamatan') : ($lpseo_english ? 'areas' : 'wilayah'))); ?></span></div>
+    <div class="lpseo-region-cards">
+      <?php foreach ($lpseo_region['items'] as $lpseo_region_item) : ?><span class="lpseo-region-card"><?php echo esc_html($lpseo_region_item); ?></span><?php endforeach; ?>
+    </div>
+    <p class="lpseo-region-note"><?php echo esc_html($lpseo_english ? 'Coverage is based on the selected market. Confirm the final service area before publishing.' : 'Cakupan mengikuti pasar yang dipilih. Pastikan area layanan final sebelum menerbitkan LP.'); ?></p>
+  </section>
+  <?php endif; ?>
+
   <main id="lpseo-content">
     <?php the_content(); ?>
     <?php
@@ -175,20 +204,15 @@ if (!$lpseo_seo_plugin) {
     <?php endif; ?>
   </main>
 
-  <?php
-  $lpseo_related = class_exists('LPSEO\\Support\\SupportService')
-      ? \LPSEO\Support\SupportService::relatedForLp(get_the_ID(), 6) : [];
-  if ($lpseo_related) : ?>
   <section class="lpseo-section lpseo-section-related" id="lpseo-related" aria-labelledby="lpseo-related-title">
-    <h2 id="lpseo-related-title"><?php echo esc_html($lpseo_english ? 'Related guides' : 'Panduan terkait'); ?></h2>
-    <div class="lpseo-related-links">
+    <div class="lpseo-section-heading"><div><p class="lpseo-eyebrow"><?php echo esc_html($lpseo_english ? 'From the blog' : 'Dari blog'); ?></p><h2 id="lpseo-related-title"><?php echo esc_html($lpseo_english ? 'Guides to help you decide' : 'Panduan untuk membantu Anda memilih'); ?></h2></div><?php if ($lpseo_related) : ?><a class="lpseo-section-link" href="#lpseo-related"><?php echo esc_html($lpseo_english ? 'View all guides' : 'Lihat semua panduan'); ?> <?php echo $lpseo_icon_arrow; ?></a><?php endif; ?></div>
+    <?php if (!$lpseo_related) : ?><p class="lpseo-support-empty"><?php echo esc_html($lpseo_english ? 'Support guides will appear here after the first SILO topics are published.' : 'Artikel support akan tampil di sini setelah topik SILO pertama diterbitkan.'); ?></p><?php endif; ?>
+    <div class="lpseo-support-cards">
       <?php foreach ($lpseo_related as $lpseo_post) : ?>
-        <a href="<?php echo esc_url(get_permalink($lpseo_post)); ?>"><?php echo esc_html(get_the_title($lpseo_post)); ?></a>
+        <article class="lpseo-support-card"><span class="lpseo-support-card-label"><?php echo esc_html($lpseo_english ? 'Support guide' : 'Artikel pendukung'); ?></span><h3><a href="<?php echo esc_url(get_permalink($lpseo_post)); ?>"><?php echo esc_html(get_the_title($lpseo_post)); ?></a></h3><p><?php echo esc_html(wp_trim_words(wp_strip_all_tags(get_post_field('post_content', $lpseo_post)), 20)); ?></p><a class="lpseo-card-more" href="<?php echo esc_url(get_permalink($lpseo_post)); ?>"><?php echo esc_html($lpseo_english ? 'Read guide' : 'Baca panduan'); ?> <?php echo $lpseo_icon_arrow; ?></a></article>
       <?php endforeach; ?>
     </div>
   </section>
-  <?php endif; ?>
-
   <?php if ($lpseo_cta !== '') : ?>
   <section class="lpseo-final">
     <h2><?php echo esc_html($lpseo_english ? 'Ready to get started?' : 'Siap lanjut?'); ?></h2>

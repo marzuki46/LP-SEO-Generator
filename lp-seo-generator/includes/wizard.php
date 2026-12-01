@@ -39,7 +39,7 @@ function lpseo_support_article_or_local($lp_id, array $brief, array $topic) {
     }
     $article = lpseo_support_local_article($brief, $topic);
     $brand = lpseo_brand($brief, lpseo_settings());
-    $brand_url = ($brief['brand_link'] ?? 'landing') === 'root' ? home_url('/') : get_permalink((int) $lp_id);
+    $brand_url = get_permalink((int) $lp_id);
     $content = lpseo_support_render($article, $brand_url, $brand, get_permalink((int) $lp_id), (string) ($brief['keyword'] ?? ''), lpseo_term_sets($brief, lpseo_settings()));
     $post_id = wp_insert_post(wp_slash([
         'post_type' => 'post', 'post_status' => 'draft',

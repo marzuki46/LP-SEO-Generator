@@ -81,9 +81,11 @@ function lpseo_support_render(array $article, $brand_url, $brand, $lp_url = '', 
         $html .= '<p>' . esc_html__('Lihat panduan lengkap: ', 'lp-seo-generator') .
             '<a href="' . esc_url($lp_url) . '">' . esc_html($anchor) . '</a>.</p>' . "\n";
     }
-    if ($brand !== '' && is_string($brand_url) && $brand_url !== '') {
+    // Support content is contextual to the LP. Never fall back to the root domain.
+    $brand_destination = $lp_url !== '' ? $lp_url : (is_string($brand_url) ? $brand_url : '');
+    if ($brand !== '' && $brand_destination !== '') {
         $html .= '<p>' . esc_html__('Artikel ini disiapkan oleh ', 'lp-seo-generator') .
-            '<a href="' . esc_url($brand_url) . '">' . esc_html($brand) . '</a>.</p>' . "\n";
+            '<a href="' . esc_url($brand_destination) . '">' . esc_html($brand) . '</a>.</p>' . "\n";
     }
     foreach ($article['sections'] as $section) {
         $html .= '<h2>' . esc_html($section['heading']) . '</h2>' . "\n";
@@ -158,7 +160,8 @@ function lpseo_generate_support_article($lp_id, array $brief, array $settings, a
     if (!lpseo_can_generate_support($lp_id)) {
         return new WP_Error('lp_not_approved', 'Approval berubah saat artikel dibuat.');
     }
-    $brand_url = ($brief['brand_link'] ?? 'landing') === 'root' ? home_url('/') : get_permalink($lp_id);
+    // Support content is contextual to the LP. Never use the root domain.
+    $brand_url = get_permalink($lp_id);
     $existing_support = get_posts([
         'post_type' => 'post', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids',
         'meta_query' => [['key' => '_lpseo_lp_post_id', 'value' => (int) $lp_id, 'compare' => '=', 'type' => 'NUMERIC']],

@@ -28,7 +28,7 @@ function lpseo_fields() {
         'framework' => ['Framework', ['aida' => 'AIDA', 'pas' => 'PAS', 'fab' => 'FAB']],
         'language' => ['Bahasa', ['id-ID' => 'Indonesia', 'en-US' => 'English (US)']],
         'provider' => ['Provider AI', ['gemini' => 'Gemini', 'router' => '9Router']],
-        'brand_link' => ['Tujuan tautan brand dalam artikel', ['landing' => 'LP ini', 'root' => 'Root domain']],
+        'brand_link' => ['Tujuan tautan brand dalam artikel', ['landing' => 'LP ini']],
         'cta_source' => ['Sumber tombol CTA', ['url' => 'URL manual', 'whatsapp' => 'WhatsApp dari no. di brief', 'amazon' => 'Produk/kode afiliasi Amazon', 'auto' => 'Otomatis (WhatsApp bila ada, selain itu URL)']],
         'whatsapp_number' => ['Nomor WhatsApp (contoh 08123456789 atau +628123456789)', 'text'],
         'whatsapp_message' => ['Pesan WhatsApp awal (opsional)', 'textarea'],

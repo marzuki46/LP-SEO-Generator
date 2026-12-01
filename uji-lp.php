@@ -16,6 +16,7 @@ function is_wp_error($value) { return $value instanceof WP_Error; }
 function wp_remote_retrieve_response_code($response) { return $response['status']; }
 function wp_remote_retrieve_body($response) { return $response['body']; }
 function esc_html($value) { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
+function esc_html__($text, $domain = 'default') { return esc_html($text); }
 function esc_attr($value) { return esc_html($value); }
 function esc_url($value) { return esc_html($value); }
 function get_post($id) { return $GLOBALS['page']; }
@@ -334,6 +335,19 @@ expect(strpos($support_html, 'Area layanan dan entitas terkait') !== false && st
 expect(lpseo_readable_ink('#FFFFFF') === '#0B1220' && lpseo_readable_ink('#111111') === '#FFFFFF', 'Accent ink contrast');
 expect(lpseo_mix_hex('#000000', '#FFFFFF', 0.5) === '#808080', 'Color mixing for derived surfaces');
 echo "Semantic entities + custom color contrast OK\n";
+
+/* Support content must contextualize to the LP and never expose the root domain. */
+$root_free_support = lpseo_support_render(
+    ['intro' => 'x', 'sections' => [], 'conclusion' => 'y'],
+    'https://example.test/',
+    'Fixture',
+    'https://example.test/jasa/website/solo/',
+    'jasa website solo',
+    $geo_terms
+);
+expect(strpos($root_free_support, 'href="https://example.test/"') === false, 'Support article never links root domain');
+expect(strpos($root_free_support, 'href="https://example.test/jasa/website/solo/"') !== false, 'Support article brand/contextual link targets LP');
+echo "Support root-domain isolation OK\n";
 
 /* v0.4.27: inquiry form, Cloudflare detection and hardening helpers. */
 $GLOBALS['option']['lpseo_settings'] = [

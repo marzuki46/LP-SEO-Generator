@@ -18,7 +18,7 @@ $lpseo_brand = lpseo_brand($lpseo_brief, $lpseo_settings);
 $lpseo_cta = lpseo_resolve_cta($lpseo_brief, $lpseo_settings);
 $lpseo_cta_rel = $lpseo_type === 'amazon' ? ' rel="sponsored noopener" target="_blank"' : '';
 $lpseo_keyword = trim((string) ($lpseo_brief['keyword'] ?? ''));
-$lpseo_lp_url = $lpseo_lp_id ? get_permalink($lpseo_lp_id) : home_url('/');
+$lpseo_lp_url = $lpseo_lp_id ? get_permalink($lpseo_lp_id) : get_permalink($lpseo_support_id);
 $lpseo_theme = isset($lpseo_brief['theme']) && in_array($lpseo_brief['theme'], ['light', 'dark'], true)
     ? $lpseo_brief['theme'] : (($lpseo_settings['theme'] ?? 'light') === 'dark' ? 'dark' : 'light');
 $lpseo_lang = ($lpseo_brief['language'] ?? '') !== '' ? $lpseo_brief['language'] : get_bloginfo('language');
@@ -70,9 +70,7 @@ if (!$lpseo_seo_plugin) {
 
 <div class="lpseo-page lpseo-support-page" id="lpseo-main">
   <nav class="lpseo-breadcrumb" aria-label="<?php echo esc_attr($lpseo_english ? 'Breadcrumb' : 'Breadcrumb'); ?>">
-    <a href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html($lpseo_english ? 'Home' : 'Beranda'); ?></a>
-    <span aria-hidden="true">/</span>
-    <a href="<?php echo esc_url($lpseo_lp_url); ?>"><?php echo esc_html($lpseo_keyword !== '' ? $lpseo_keyword : ($lpseo_english ? 'Landing page' : 'Landing page')); ?></a>
+    <a href="<?php echo esc_url($lpseo_lp_url); ?>"><?php echo esc_html($lpseo_english ? 'LP' : 'Landing page'); ?></a>
     <span aria-hidden="true">/</span>
     <span aria-current="page"><?php the_title(); ?></span>
   </nav>
@@ -125,7 +123,6 @@ if (!$lpseo_seo_plugin) {
   <footer class="lpseo-footer">
     <div><strong><?php echo esc_html($lpseo_brand); ?></strong><p><?php echo esc_html($lpseo_keyword); ?></p></div>
     <div><a href="<?php echo esc_url($lpseo_lp_url); ?>"><?php echo esc_html($lpseo_english ? 'Main landing page' : 'Landing page utama'); ?></a></div>
-    <div><a href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html($lpseo_english ? 'Main website' : 'Situs utama'); ?></a></div>
   </footer>
 
   <?php if ($lpseo_cta !== '') : ?>

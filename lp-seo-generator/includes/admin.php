@@ -1032,7 +1032,7 @@ function lpseo_settings_page() {
         'posts_per_day' => ['Jumlah post per hari', 'text'],
         'brand' => ['Brand utama (dipakai LP bila brand khusus kosong)', 'text'],
         'default_price_cards' => ['Paket & harga default (Nama | Harga | Deskripsi | Fitur)', 'textarea', 'Satu paket per baris; harga hanya jika benar-benar disepakati'],
-        'master_offers' => ['Master jasa/produk (Nama | Brand | Harga | Prompt gambar/icon | Brief | Jenis)', 'textarea', 'Satu penawaran per baris. Contoh: Pembuatan Website | Marzuki Studio | Mulai Rp ... | Website profesional untuk UMKM | Jasa website lokal | service'],
+        'master_offers' => ['Master jasa/produk (Nama | Kategori bisnis | Brand | Harga | Prompt gambar/icon | Brief)', 'textarea', 'Satu penawaran per baris. Contoh: Pembuatan Website | jasa | Marzuki Studio | Rp 1.500.000 | Website profesional UMKM | Jasa website lokal'],
         'brief' => ['Brief brand global', 'textarea'], 'brands' => ['Brand tersimpan (satu nama per baris)', 'textarea'],
         'gemini_model' => ['Model Gemini', 'text'], 'gemini_key' => ['API key Gemini', 'password'],
         'router_url' => ['Base URL HTTPS 9Router (termasuk /v1 jika diperlukan)', 'url'],
@@ -1581,7 +1581,7 @@ add_action('wp_ajax_lpseo_suggest', function () {
     }
     $raw = isset($_POST['lpseo_brief']) && is_array($_POST['lpseo_brief']) ? wp_unslash($_POST['lpseo_brief']) : [];
     $brief = [];
-    foreach (['keyword', 'market', 'brand', 'offer', 'type', 'framework', 'language', 'provider', 'cta', 'seo_title', 'seo_description',
+    foreach (['keyword', 'market', 'brand', 'offer', 'type', 'framework', 'business_category', 'language', 'provider', 'cta', 'seo_title', 'seo_description',
         'local_area', 'local_business_type', 'local_case', 'local_price', 'local_contact'] as $key) {
         $value = $raw[$key] ?? '';
         $brief[$key] = is_string($value) ? $value : '';
@@ -1616,6 +1616,7 @@ add_action('wp_ajax_lpseo_keyword_intel', function () {
         'type' => isset($_POST['type']) && is_string($_POST['type']) ? sanitize_key($_POST['type']) : 'service',
         'language' => isset($_POST['language']) && is_string($_POST['language']) ? sanitize_key($_POST['language']) : 'id-ID',
         'framework' => isset($_POST['framework']) && is_string($_POST['framework']) ? sanitize_key($_POST['framework']) : 'aida',
+        'business_category' => isset($_POST['business_category']) && is_string($_POST['business_category']) ? sanitize_key($_POST['business_category']) : '',
     ];
     $intel = lpseo_keyword_intel($brief, lpseo_settings());
     if (!$intel) {

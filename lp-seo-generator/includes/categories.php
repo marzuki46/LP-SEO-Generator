@@ -100,14 +100,18 @@ function lpseo_master_offers(array $settings = []) {
     $offers = [];
     foreach (preg_split('/\R/u', $raw) ?: [] as $line) {
         $parts = array_map('trim', explode('|', $line, 6));
-        [$name, $brand, $price, $image_prompt, $brief, $type] = array_pad($parts, 6, '');
+        [$name, $category, $brand, $price, $image_prompt, $brief] = array_pad($parts, 6, '');
         if ($name === '') { continue; }
         $slug = sanitize_key(sanitize_title($name));
         if ($slug === '' || isset($offers[$slug])) { continue; }
+        $categories = function_exists('lpseo_business_categories') ? lpseo_business_categories() : ['jasa' => []];
+        $type = ['produk_digital' => 'digital', 'produk_fisik' => 'physical', 'amazon' => 'amazon'][$category] ?? 'service';
         $offers[$slug] = [
-            'name' => $name, 'brand' => $brand, 'price' => $price,
+            'name' => $name,
+            'category' => isset($categories[$category]) ? $category : 'jasa',
+            'brand' => $brand, 'price' => $price,
             'image_prompt' => $image_prompt, 'brief' => $brief,
-            'type' => in_array($type, ['service', 'digital', 'physical', 'amazon'], true) ? $type : 'service',
+            'type' => $type,
         ];
     }
     return $offers;

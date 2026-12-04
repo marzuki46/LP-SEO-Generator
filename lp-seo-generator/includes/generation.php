@@ -704,6 +704,99 @@ function lpseo_term_sets(array $brief, array $settings) {
     ];
 }
 
+/** Business categories used to classify keyword intent and organize master offers. */
+function lpseo_business_categories() {
+    return [
+        'jasa' => ['label' => 'Jasa', 'intent' => 'Mencari penyedia jasa, ingin memesan, atau membandingkan vendor.'],
+        'produk_digital' => ['label' => 'Produk digital', 'intent' => 'Mencari file, software, template, langganan, atau akses instan.'],
+        'produk_fisik' => ['label' => 'Produk fisik', 'intent' => 'Mencari spesifikasi, varian, pengiriman, harga, dan kepercayaan produk.'],
+        'amazon' => ['label' => 'Amazon / afiliasi', 'intent' => 'Membandingkan produk dan mencari rekomendasi sebelum membeli.'],
+        'kuliner' => ['label' => 'Kuliner', 'intent' => 'Mencari menu, lokasi, jam buka, pemesanan, atau katering.'],
+        'pendidikan' => ['label' => 'Pendidikan', 'intent' => 'Mencari kursus, kelas, mentor, kurikulum, dan hasil belajar.'],
+        'kesehatan' => ['label' => 'Kesehatan & kecantikan', 'intent' => 'Mencari layanan, produk, jadwal, dan kepercayaan praktisi.'],
+        'properti' => ['label' => 'Properti', 'intent' => 'Mencari hunian, harga, lokasi, fasilitas, dan kontak agen.'],
+        'otomotif' => ['label' => 'Otomotif', 'intent' => 'Mencari produk, servis, spesifikasi, atau dealer terdekat.'],
+        'fashion' => ['label' => 'Fashion', 'intent' => 'Mencari produk, ukuran, varian, harga, dan pengiriman.'],
+    ];
+}
+
+function lpseo_business_category($keyword, $type = 'service') {
+    $key = strtolower((string) $keyword);
+    $map = [
+        'jasa' => ['jasa', 'service', 'pembuatan', 'developer', 'konsultan', 'desain', 'seo', 'iklan'],
+        'produk_digital' => ['software', 'template', 'e-book', 'ebook', 'kursus', 'digital', 'langganan', 'saas'],
+        'produk_fisik' => ['produk', 'barang', 'furniture', 'pakaian', 'gadget', 'aksesoris'],
+        'amazon' => ['amazon', 'review', 'terbaik', 'perbandingan', 'bandingkan'],
+        'kuliner' => ['kuliner', 'makanan', 'restoran', 'kafe', 'catering', 'katering', 'menu'],
+        'pendidikan' => ['kursus', 'pelatihan', 'sekolah', 'les', 'kelas', 'pendidikan'],
+        'kesehatan' => ['klinik', 'kesehatan', 'kecantikan', 'salon', 'perawatan', 'dokter'],
+        'properti' => ['properti', 'rumah', 'apartemen', 'real estate', 'agen'],
+        'otomotif' => ['mobil', 'motor', 'otomotif', 'servis', 'dealer', 'ban'],
+        'fashion' => ['fashion', 'baju', 'pakaian', 'sepatu', 'tas', 'busana'],
+    ];
+    foreach ($map as $category => $needles) {
+        foreach ($needles as $needle) {
+            if ($needle !== '' && stripos($key, $needle) !== false) { return $category; }
+        }
+    }
+    return ['service' => 'jasa', 'digital' => 'produk_digital', 'physical' => 'produk_fisik', 'amazon' => 'amazon'][$type] ?? 'jasa';
+}
+
+/** Interpret the target keyword before copywriting, then save it in the brief. */
+function lpseo_keyword_intent(array $brief, array $settings = []) {
+    $keyword = trim((string) ($brief['keyword'] ?? ''));
+    if ($keyword === '') { return []; }
+    $market = trim((string) ($brief['market'] ?? ''));
+    $type = isset($brief['type']) && is_string($brief['type']) ? $brief['type'] : 'service';
+    $category = lpseo_business_category($keyword, $type);
+    $categories = lpseo_business_categories();
+    $language = ($brief['language'] ?? 'id-ID') === 'en-US' ? 'en-US' : 'id-ID';
+    $region = function_exists('lpseo_region_areas') && $market !== '' ? lpseo_region_areas($market) : ['items' => []];
+    $areas = array_map('trim', (array) ($region['items'] ?? []));
+    $core = trim(preg_replace('/\s+/', ' ', preg_replace('/\b(jasa|pembuatan|lokal|di|untuk|service|terbaik|profesional)\b/i', ' ', strtolower($keyword))));
+    $core = trim((string) preg_replace('/\b' . preg_quote(strtolower($market), '/') . '\b/i', ' ', $core));
+
+    $required = $language === 'en-US' ? [
+        'A clear answer to the request in the first screen.',
+        'Verified scope, process, deliverables, pricing information, and next step.',
+        'Exact target keyword in the H1, one subheading, opening copy, and 1-2 FAQ questions.',
+        'Local context from the confirmed market and relevant nearby areas.',
+        'Trust signals limited to facts supplied by the business.',
+    ] : [
+        'Jawaban jelas atas kebutuhan di balik keyword pada layar pertama.',
+        'Lingkup, proses, hasil yang diterima, informasi harga, dan langkah berikutnya yang terverifikasi.',
+        'Keyword target di H1, satu subheading, paragraf pembuka, dan 1–2 pertanyaan FAQ.',
+        'Konteks lokal dari pasar yang dikonfirmasi dan wilayah sekitar yang relevan.',
+        'Sinyal kepercayaan hanya dari fakta yang diberikan bisnis.',
+    ];
+    $user_wants = $language === 'en-US' ? [
+        'To quickly judge whether this offer fits their need and location.',
+        'To understand what they receive, how long it takes, and what it costs.',
+        'To see proof or concrete details before sending an inquiry.',
+        'To contact the business through a clear, low-friction next step.',
+    ] : [
+        'Menilai dengan cepat apakah penawaran cocok dengan kebutuhan dan lokasinya.',
+        'Memahami apa yang didapat, berapa lama prosesnya, dan bagaimana harganya.',
+        'Melihat bukti atau detail konkret sebelum menghubungi bisnis.',
+        'Melanjutkan ke langkah kontak atau inquiry dengan mudah.',
+    ];
+    $question = $language === 'en-US'
+        ? 'The searcher wants to ' . ($core !== '' ? $core : 'compare options') . ' in ' . ($market !== '' ? $market : 'their area') . ' and is ready to evaluate offers.'
+        : 'Pencari ingin ' . ($core !== '' ? $core : 'membandingkan pilihan') . ($market !== '' ? ' di ' . $market : ' di area mereka') . ' dan siap mengevaluasi penawaran.';
+
+    return [
+        'keyword' => $keyword, 'market' => $market, 'core_topic' => $core,
+        'business_category' => $category,
+        'business_category_label' => $categories[$category]['label'] ?? ucfirst($category),
+        'category_intent' => $categories[$category]['intent'] ?? '',
+        'intent_type' => $language === 'en-US' ? 'transactional' : 'transaksional',
+        'user_question' => $question,
+        'required_elements' => $required, 'user_wants' => $user_wants,
+        'local_entities' => array_slice($areas, 0, 12),
+        'source' => 'heuristic',
+    ];
+}
+
 /**
  * Keyword intelligence: run as soon as the first keyword is supplied.
  * Produces target variants, semantic keywords, geo entities and an outline for
@@ -812,6 +905,7 @@ function lpseo_keyword_intel(array $brief, array $settings = []) {
         }
     }
 
+    $intent = function_exists('lpseo_keyword_intent') ? lpseo_keyword_intent($brief + compact('keyword', 'market', 'type', 'framework', 'language'), $settings) : [];
     return [
         'keyword' => $keyword, 'market' => $market,
         'semantic' => $semantic, 'entity_list' => $entities,
@@ -820,6 +914,7 @@ function lpseo_keyword_intel(array $brief, array $settings = []) {
         'lp_outline' => implode("\n", $outline),
         'support_outline' => implode("\n", $support_lines),
         'support_topics' => $support_topics,
+        'keyword_intent' => $intent,
         'source' => 'auto',
     ];
 }
@@ -1131,6 +1226,7 @@ function lpseo_generate_page(array $brief, array $settings) {
         'section_instructions' => $plan,
         'category_facts' => $facts,
         'price_cards' => lpseo_price_cards_data($brief),
+        'keyword_intent' => function_exists('lpseo_keyword_intent') ? lpseo_keyword_intent($brief, $settings) : [],
         'semantic_keywords' => $term_sets['semantic'],
         'support_keywords' => \LPSEO\Domain\KeywordResearch::supportKeywords(
             (string) ($brief['keyword'] ?? ''), (string) ($brief['market'] ?? ''), $language),
@@ -1184,6 +1280,7 @@ function lpseo_build_page_prompt(array $context, array $plan) {
         'Follow lp_outline order exactly; support_outline is only the SILO plan and must NOT be written here. ' .
         'Use only transactional semantic_keywords appropriate to offer_type (service/product/digital/Amazon), plus price/package intent and market. ' .
         'NEVER use informational support_keywords (cara memilih, biaya, checklist, terbaik) here. ' .
+        'Treat keyword_intent as the source of truth for what the searcher requires and wants. Cover every required_element naturally in the copy. ' .
         'Use local_facts and regional_coverage naturally in hero, service, area, proof, pricing, FAQ and contact sections. ' .
         'Mention important nearby cities or districts in context; never dump a comma-separated location list or create doorway copy. ' .
         'Place the primary keyword in the hero heading, one relevant subheading, the opening copy, and 1-2 FAQ questions without repetition or awkward duplication. ' .
@@ -1211,7 +1308,9 @@ function lpseo_page_prompt_preview($keyword, $market, $framework = 'aida', $type
         'schema_version' => 1, 'brand' => $brand, 'target_keyword' => $brief['keyword'],
         'market' => $brief['market'], 'offer_type' => $type, 'offer_facts' => 'Masukkan fakta penawaran yang terverifikasi.',
         'language' => 'id-ID', 'framework' => $framework, 'section_instructions' => $plan,
-        'category_facts' => ['regional_coverage' => $region], 'price_cards' => $price_cards, 'semantic_keywords' => $terms['semantic'] ?? [],
+        'category_facts' => ['regional_coverage' => $region], 'price_cards' => $price_cards,
+        'keyword_intent' => function_exists('lpseo_keyword_intent') ? lpseo_keyword_intent($brief, $settings) : [],
+        'semantic_keywords' => $terms['semantic'] ?? [],
         'support_keywords' => [], 'entities' => $terms['entities'] ?? [], 'local_facts' => ['regional_coverage' => $region],
         'lp_outline' => array_keys($plan), 'support_outline' => [], 'date' => wp_date('Y-m-d'),
     ];
@@ -1366,7 +1465,7 @@ function lpseo_suggest_brief(array $brief, array $settings, $post_title = '') {
         'Suggested keys (all optional, use empty string when unknown): ' .
         'keyword (target keyword), market (city/market, empty if unknown), brand (empty if unknown), ' .
         'offer (concise verifiable scope; do NOT invent specifics), type (one of service,digital,physical,amazon; keep supplied type), ' .
-        'framework (one of the configured content frameworks), seo_title, seo_description, ' .
+        'framework (one of the configured content frameworks), business_category (one of the configured business categories), seo_title, seo_description, ' .
         'semantic_keywords, entities, lp_outline and support_outline (newline-separated keyword research and section/topic outlines; ' .
         'always derive them from the supplied keyword and market), ' .
         'and category_fields (object mapping each supplied category_field_keys key to a short suggestion or empty string), ' .
@@ -1405,6 +1504,7 @@ function lpseo_sanitize_suggestion(array $doc, $type, array $category_keys, $lan
         'type' => $type,
         'language' => $language === 'en-US' ? 'en-US' : 'id-ID',
         'framework' => function_exists('lpseo_frameworks') && isset(lpseo_frameworks()[$doc['framework'] ?? '']) ? $doc['framework'] : '',
+        'business_category' => function_exists('lpseo_business_categories') && isset(lpseo_business_categories()[$doc['business_category'] ?? '']) ? sanitize_key($doc['business_category']) : '',
         'category_fields' => [],
         'local_facts' => [],
     ];

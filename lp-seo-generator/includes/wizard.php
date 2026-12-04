@@ -227,6 +227,7 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         'parent_path' => $parent_path,
         'slug' => $slug_value,
         'master_offer' => $master_key,
+        'business_category' => sanitize_key($master['category'] ?? ''),
         'image_prompt' => sanitize_textarea_field($master['image_prompt'] ?? ''),
     ];
     // Always have keyword intelligence before outlining/writing copy, even if JS is unavailable.
@@ -238,6 +239,9 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         $posted = isset($_POST[$intel_key]) && is_string($_POST[$intel_key]) ? sanitize_textarea_field($_POST[$intel_key]) : '';
         $brief[$intel_key] = $posted !== '' ? $posted : ($intel[$intel_key] ?? '');
     }
+    $posted_intent = isset($_POST['keyword_intent']) && is_string($_POST['keyword_intent']) ? wp_unslash($_POST['keyword_intent']) : '';
+    $decoded_intent = json_decode($posted_intent, true);
+    $brief['keyword_intent'] = is_array($decoded_intent) ? $decoded_intent : ($intel['keyword_intent'] ?? []);
     $cards = absint($brief['pricing_count']);
     if ($cards > 4) {
         $cards = 4;
@@ -449,9 +453,10 @@ function lpseo_wizard_page() {
         $master_offers = function_exists('lpseo_master_offers') ? lpseo_master_offers($settings) : [];
         echo '<p class="lpseo-master-picker"><label><strong>1. Pilih master jasa/produk</strong> <select name="master_offer" id="lpseo-master-offer"><option value="">Pilih penawaran tersimpan atau isi manual</option>';
         foreach ($master_offers as $master_key => $master_offer) {
-            echo '<option value="' . esc_attr($master_key) . '" data-name="' . esc_attr($master_offer['name']) . '" data-brand="' . esc_attr($master_offer['brand']) . '" data-price="' . esc_attr($master_offer['price']) . '" data-brief="' . esc_attr($master_offer['brief']) . '" data-image-prompt="' . esc_attr($master_offer['image_prompt']) . '" data-type="' . esc_attr($master_offer['type']) . '">' . esc_html($master_offer['name'] . ($master_offer['brand'] !== '' ? ' — ' . $master_offer['brand'] : '')) . '</option>';
+            $label = $master_offer['name'] . ' — ' . ($master_offer['category'] === 'jasa' ? 'Jasa' : ucfirst(str_replace('_', ' ', $master_offer['category']))) . ($master_offer['brand'] !== '' ? ' — ' . $master_offer['brand'] : '');
+            echo '<option value="' . esc_attr($master_key) . '" data-name="' . esc_attr($master_offer['name']) . '" data-category="' . esc_attr($master_offer['category']) . '" data-brand="' . esc_attr($master_offer['brand']) . '" data-price="' . esc_attr($master_offer['price']) . '" data-brief="' . esc_attr($master_offer['brief']) . '" data-image-prompt="' . esc_attr($master_offer['image_prompt']) . '" data-type="' . esc_attr($master_offer['type']) . '">' . esc_html($label) . '</option>';
         }
-        echo '</select></label> <span class="lpseo-hint">Brand, brief, harga, jenis, dan prompt gambar akan terisi otomatis.</span></p>';
+        echo '</select></label> <span class="lpseo-hint">Brand, kategori bisnis, brief, harga, jenis, dan prompt gambar akan terisi otomatis.</span></p>';
         echo '<p><label>Brand <select name="brand_profile">';
         foreach ($brands as $key => $label) {
             echo '<option value="' . esc_attr($key) . '">' . esc_html($label) . '</option>';
@@ -459,8 +464,10 @@ function lpseo_wizard_page() {
         echo '</select></label></p>';
         echo '<p><label>Keyword target <input type="text" name="keyword" class="regular-text" placeholder="otomatis dari master + kota"></label></p>';
         // Keyword intelligence runs on first keyword entry and is reviewed before copy/design.
-        echo '<details class="lpseo-outline-preview"><summary>1. Tinjau kerangka SEO sebelum membuat konten</summary>';
-        echo '<p class="lpseo-hint lpseo-intel-hint">Alur generator: riset keyword → outline LP dan support → copywriting → desain LP. Field ini diisi otomatis dari keyword dan bisa Anda koreksi sebelum generate.</p>';
+        echo '<input type="hidden" name="keyword_intent" id="lpseo-keyword-intent">';
+        echo '<section class="lpseo-intent-analysis"><h2>2. Pemahaman target keyword oleh AI</h2><p class="lpseo-hint">Sebelum copy dibuat, AI menafsirkan apa yang wajib ada dan apa yang diinginkan pengguna. Hasil ini disimpan ke brief dan dipakai sebagai bahan prompt generator LP.</p><div id="lpseo-intent-result" aria-live="polite"><p class="lpseo-hint">Isi keyword atau pilih master jasa untuk melihat analisis.</p></div></section>';
+        echo '<details class="lpseo-outline-preview" open><summary>3. Tinjau kerangka SEO sebelum membuat konten</summary>';
+        echo '<p class="lpseo-hint lpseo-intel-hint">Alur generator: pemahaman keyword → riset keyword → outline LP dan support → copywriting → desain LP. Field ini diisi otomatis dari keyword dan bisa Anda koreksi sebelum generate.</p>';
         foreach ([
             'semantic_keywords' => ['Semantic keyword transaksional', 4],
             'entities' => ['Entitas dan wilayah terkait', 4],
@@ -504,7 +511,7 @@ function lpseo_wizard_page() {
         echo '<p><label>Slug halaman <input type="text" name="slug" class="regular-text" placeholder="semarang"></label></p>';
         submit_button('Buat & lanjut ke generate LP', 'primary');
         echo '</form>';
-        echo '<script>(function(){var s=document.getElementById("lpseo-master-offer");if(!s)return;var f=function(n){return document.querySelector("[name=\""+n+"\"]");};s.addEventListener("change",function(){var o=s.options[s.selectedIndex],m=f("market"),k=f("keyword"),b=f("offer"),p=f("local_price"),i=f("image_prompt");if(!o||!o.value)return;if(k&&!k.value)k.value="jasa "+(o.dataset.name||"")+(m&&m.value?" di "+m.value:"");if(b&&!b.value)b.value=o.dataset.brief||"";if(p&&!p.value)p.value=o.dataset.price||"";if(i)i.value=o.dataset.imagePrompt||"";});var m=f("market");if(m)m.addEventListener("input",function(){var o=s.options[s.selectedIndex],k=f("keyword");if(o&&o.value&&k&&!k.dataset.edited)k.value="jasa "+(o.dataset.name||"")+(m.value?" di "+m.value:"");});var k=f("keyword");if(k)k.addEventListener("input",function(){k.dataset.edited="1";});})();</script>';
+        echo '<script>(function(){var s=document.getElementById("lpseo-master-offer");if(!s)return;var f=function(n){return document.querySelector("[name=\""+n+"\"]");};var trigger=function(el){el.dispatchEvent(new Event("change",{bubbles:true}));el.dispatchEvent(new Event("blur",{bubbles:true}));};s.addEventListener("change",function(){var o=s.options[s.selectedIndex],m=f("market"),k=f("keyword"),b=f("offer"),p=f("local_price"),i=f("image_prompt"),t=f("type");if(!o||!o.value)return;if(t&&o.dataset.type)t.value=o.dataset.type;if(k&&!k.value)k.value=(o.dataset.type==="service"?"jasa ":"")+(o.dataset.name||"")+(m&&m.value?" di "+m.value:"");if(b&&!b.value)b.value=o.dataset.brief||"";if(p&&!p.value)p.value=o.dataset.price||"";if(i)i.value=o.dataset.imagePrompt||"";if(k)trigger(k);});var m=f("market");if(m)m.addEventListener("input",function(){var o=s.options[s.selectedIndex],k=f("keyword");if(o&&o.value&&k&&!k.dataset.edited)k.value=(o.dataset.type==="service"?"jasa ":"")+(o.dataset.name||"")+(m.value?" di "+m.value:"");});var k=f("keyword");if(k){k.addEventListener("input",function(){k.dataset.edited="1";});k.addEventListener("change",function(){if(k.value)k.dataset.edited="1";});}})();</script>';
     } elseif ($step === 2) {
         $brief = get_post_meta($lp->ID, '_lpseo_brief', true);
         $brief = is_array($brief) ? $brief : [];

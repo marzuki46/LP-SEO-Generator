@@ -94,6 +94,27 @@
 
         // Keyword intelligence: as soon as the first keyword is entered, derive
         // semantic keywords, entities and outlines before full copy is written.
+        var renderIntent = function (intent) {
+            var box = document.getElementById('lpseo-intent-result');
+            if (!box || !intent) { return; }
+            var list = function (label, items) {
+                if (!items || !items.length) { return ''; }
+                return '<p><strong>' + label + '</strong></p><ul>' + items.map(function (x) {
+                    return '<li>' + String(x).replace(/[&<>"]/g, function (c) {
+                        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+                    }) + '</li>';
+                }).join('') + '</ul>';
+            };
+            box.innerHTML = '<p><strong>Kategori bisnis:</strong> ' + String(intent.business_category_label || '').replace(/[&<>"]/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+            }) + ' &nbsp; <strong>Niat:</strong> ' + String(intent.intent_type || '').replace(/[&<>"]/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+            }) + '</p><p>' + String(intent.user_question || '').replace(/[&<>"]/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+            }) + '</p>' + list('Wajib ada di LP:', intent.required_elements) + list('Yang diinginkan pengguna:', intent.user_wants);
+            var hidden = field('keyword_intent');
+            if (hidden) { hidden.value = JSON.stringify(intent); }
+        };
         var kwEl = field('keyword');
         var lastKeyword = '';
         var intelFields = ['market', 'semantic_keywords', 'entities', 'lp_outline', 'support_outline'];
@@ -121,7 +142,7 @@
                 data.append('action', 'lpseo_keyword_intel');
                 data.append('_ajax_nonce', cfg.nonce || '');
                 data.append('keyword', keyword);
-                ['market', 'type', 'language', 'framework'].forEach(function (k) {
+                ['market', 'type', 'language', 'framework', 'business_category'].forEach(function (k) {
                     var el = field(k);
                     if (el) { data.append(k, el.value); }
                 });
@@ -130,6 +151,7 @@
                     .then(function (res) {
                         if (!res || !res.success || !res.data) { return; }
                         applyIntel(res.data);
+                        renderIntent(res.data.keyword_intent);
                         var warning = document.querySelector('.lpseo-duplicate-warning');
                         if (warning) {
                             var dup = res.data.duplicate;

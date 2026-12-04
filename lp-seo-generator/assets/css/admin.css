@@ -100,6 +100,9 @@
 .lpseo-wizard-form label { display:grid; gap:.25rem; font-weight:600; }
 .lpseo-master-picker { padding: 1rem; background: #edf7ed; border: 1px solid #b6e2b6; border-radius: 6px; }
 .lpseo-master-picker select { min-width: 300px; }
++.lpseo-intent-analysis { margin: 1rem 0; padding: 1rem 1.25rem; background: #fff; border: 1px solid #b6e2b6; border-left: 4px solid #1f5a44; border-radius: 6px; }
++.lpseo-intent-analysis h2 { margin-top: 0; font-size: 1.15rem; }
++.lpseo-intent-analysis ul { margin: .25rem 0 .75rem 1.25rem; color: #50575e; }
 .lpseo-lp-tabs { display:flex; flex-wrap:wrap; gap:.25rem; border-bottom:1px solid #dcdcde; margin:1rem 0; }
 .lpseo-lp-tabs a { text-decoration:none; padding:.5rem .75rem; border-radius:4px 4px 0 0; color:#1f5a44; font-weight:600; }
 .lpseo-lp-tabs a.current { background:#1f5a44; color:#fff; }

@@ -690,8 +690,12 @@ function lpseo_term_sets(array $brief, array $settings) {
     $core = preg_replace('/\b(jasa|pembuatan|lokal|di|untuk|produk|digital|fisik|physical|amazon|review)\b/', ' ', strtolower($keyword));
     $core = trim(preg_replace('/\s+/', ' ', $core));
     if (!$semantic) {
+        $market_variant = '';
+        if ($market !== '' && stripos($keyword, $market) === false && $core !== '') {
+            $market_variant = $core . ' ' . $market;
+        }
         $semantic = array_values(array_filter(array_unique([
-            $keyword, $market !== '' ? $keyword . ' ' . $market : '', $core !== '' ? lpseo_category_term($type, $core) : '',
+            $keyword, $market_variant, $core !== '' ? lpseo_category_term($type, $core) : '',
             $core !== '' ? $core . ' profesional' : '', $market,
         ])));
     }
@@ -780,9 +784,13 @@ function lpseo_keyword_intent(array $brief, array $settings = []) {
         'Melihat bukti atau detail konkret sebelum menghubungi bisnis.',
         'Melanjutkan ke langkah kontak atau inquiry dengan mudah.',
     ];
+    $wants = $core !== '' ? $core : ($language === 'en-US' ? 'compare options' : 'membandingkan pilihan');
+    if ($market !== '' && stripos($wants, $market) !== false) {
+        $wants = trim((string) preg_replace('/\b' . preg_quote(strtolower($market), '/') . '\b/i', '', $wants));
+    }
     $question = $language === 'en-US'
-        ? 'The searcher wants to ' . ($core !== '' ? $core : 'compare options') . ' in ' . ($market !== '' ? $market : 'their area') . ' and is ready to evaluate offers.'
-        : 'Pencari ingin ' . ($core !== '' ? $core : 'membandingkan pilihan') . ($market !== '' ? ' di ' . $market : ' di area mereka') . ' dan siap mengevaluasi penawaran.';
+        ? 'The searcher wants to ' . ($wants !== '' ? $wants : 'compare options') . ' in ' . ($market !== '' ? $market : 'their area') . ' and is ready to evaluate offers.'
+        : 'Pencari ingin ' . ($wants !== '' ? $wants : 'membandingkan pilihan') . ($market !== '' ? ' di ' . $market : ' di area mereka') . ' dan siap mengevaluasi penawaran.';
 
     return [
         'keyword' => $keyword, 'market' => $market, 'core_topic' => $core,

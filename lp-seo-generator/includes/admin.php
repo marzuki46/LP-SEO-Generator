@@ -241,8 +241,28 @@ function lpseo_dashboard() {
     $auto_on = static function ($key) use ($settings) {
         return !array_key_exists($key, $settings) || (int) $settings[$key] === 1;
     };
+    $recent = array_slice($pages, 0, 5);
+    $recent_rows = [];
+    foreach ($recent as $lp) {
+        $brief = get_post_meta($lp->ID, '_lpseo_brief', true);
+        $brief = is_array($brief) ? $brief : [];
+        $recent_rows[] = [
+            'title' => $lp->post_title,
+            'keyword' => (string) ($brief['keyword'] ?? ''),
+            'market' => (string) ($brief['market'] ?? ''),
+            'status' => $lp->post_status,
+        ];
+    }
+    $stats = [
+        'total' => $total, 'published' => $published, 'drafts' => $drafts, 'eligible' => $eligible,
+        'support_draft' => $support_counts['draft'], 'support_future' => $support_counts['future'],
+        'support_publish' => $support_counts['publish'], 'recent' => $recent_rows,
+    ];
+    $report = function_exists('lpseo_ai_dashboard_report') ? lpseo_ai_dashboard_report($stats, $settings) : [];
     echo '<div class="wrap lpseo-admin lpseo-command"><h1>Dashboard LP SEO Generator</h1>';
-    echo '<p class="lpseo-admin-intro">Ringkasan produksi, tindakan yang menunggu, dan akses cepat ke setiap modul.</p>';
+    echo '<section class="lpseo-hero"><div><p class="lpseo-eyebrow">Command center</p><h2>Produksi LP dalam satu pandangan</h2><p>Pantau hasil, baca laporan AI, dan lanjutkan pekerjaan tanpa berpindah menu.</p>';
+    echo '<div class="lpseo-admin-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">Buat LP baru</a><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-posts')) . '">Post Support</a></div></div>';
+    echo '<div class="lpseo-hero-score"><span>Publish rate</span><strong>' . ($total > 0 ? round(($published / $total) * 100) . '%' : '0%') . '</strong><small>' . $published . ' dari ' . $total . ' LP</small></div></section>';
     echo '<div class="lpseo-stat-grid">';
     lpseo_stat_card(esc_html('Total LP'), $total);
     lpseo_stat_card(esc_html('LP terbit'), $published);
@@ -252,6 +272,11 @@ function lpseo_dashboard() {
     lpseo_stat_card(esc_html('Artikel terjadwal'), $support_counts['future']);
     echo '</div>';
     echo '<div class="lpseo-command-grid">';
+    echo '<section class="lpseo-dashboard-card lpseo-ai-report"><div class="lpseo-section-heading"><div><p class="lpseo-eyebrow">AI report</p><h2>' . esc_html($report['headline'] ?? 'Laporan produksi') . '</h2></div><span class="lpseo-report-source">' . esc_html(($report['source'] ?? '') === 'ai' ? 'Dari AI' : 'Analisis lokal') . '</span></div>';
+    echo '<p class="lpseo-report-diagnosis">' . esc_html($report['diagnosis'] ?? '') . '</p>';
+    echo '<ol class="lpseo-report-list">';
+    foreach (($report['recommendations'] ?? []) as $item) { echo '<li>' . esc_html($item) . '</li>'; }
+    echo '</ol><p class="lpseo-report-focus"><strong>Fokus hari ini:</strong> ' . esc_html($report['focus'] ?? '') . '</p></section>';
     echo '<section class="lpseo-dashboard-card"><h2>Lanjut kerja</h2><ul class="lpseo-next-list">';
     echo '<li><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">Buat LP baru</a><span>Mulai dari master jasa, kota, dan framework.</span></li>';
     echo '<li><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-pages')) . '">Daftar LP</a><span>Edit, generate, approve, dan perbaiki URL.</span></li>';
@@ -279,6 +304,12 @@ function lpseo_dashboard() {
     echo '<li><span>Anti-slop</span><strong>' . ($auto_on('antislop_enabled') ? 'Aktif' : 'Nonaktif') . '</strong></li>';
     echo '</ul><p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-settings')) . '">Periksa pengaturan</a></p></section>';
     echo '</div>';
+    echo '<section class="lpseo-dashboard-card lpseo-recent"><h2>LP terbaru</h2><table class="widefat striped"><thead><tr><th>Judul</th><th>Keyword</th><th>Pasar</th><th>Status</th></tr></thead><tbody>';
+    if (!$recent_rows) { echo '<tr><td colspan="4">Belum ada LP.</td></tr>'; }
+    foreach ($recent_rows as $row) {
+        echo '<tr><td><strong>' . esc_html($row['title']) . '</strong></td><td>' . esc_html($row['keyword']) . '</td><td>' . esc_html($row['market']) . '</td><td>' . esc_html($row['status']) . '</td></tr>';
+    }
+    echo '</tbody></table></section>';
     echo '<details class="lpseo-dashboard-maintenance"><summary>Pemeliharaan data</summary>';
     lpseo_cleanup_form();
     echo '</details>';

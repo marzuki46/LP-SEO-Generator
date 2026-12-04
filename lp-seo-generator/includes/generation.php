@@ -1287,6 +1287,77 @@ function lpseo_generate_page(array $brief, array $settings) {
     return "<!-- wp:html -->\n" . lpseo_local_intro($brief) . $html . '<!-- /wp:html -->';
 }
 
+/** AI dashboard report based only on local production data, with a safe fallback. */
+function lpseo_ai_dashboard_report(array $stats, array $settings) {
+    $config = lpseo_ai_provider([], $settings);
+    if (is_wp_error($config)) {
+        return lpseo_ai_dashboard_fallback($stats);
+    }
+    $context = [
+        'total_lp' => (int) ($stats['total'] ?? 0),
+        'published_lp' => (int) ($stats['published'] ?? 0),
+        'draft_lp' => (int) ($stats['drafts'] ?? 0),
+        'ready_for_support' => (int) ($stats['eligible'] ?? 0),
+        'support_draft' => (int) ($stats['support_draft'] ?? 0),
+        'support_scheduled' => (int) ($stats['support_future'] ?? 0),
+        'support_published' => (int) ($stats['support_publish'] ?? 0),
+        'recent_lp' => $stats['recent'] ?? [],
+    ];
+    $prompt = 'You are the operations analyst for a WordPress SEO landing-page plugin. ' .
+        'Return only a JSON object with keys: headline (string), diagnosis (string), recommendations (array of 3 short strings), focus (string). ' .
+        'Use only the supplied numbers. Never invent data. Write in Indonesian, direct and practical, no hype, no filler, no em dashes. ' .
+        'Headline: max 8 words. Diagnosis: 1-2 sentences naming the most important production bottleneck. ' .
+        'Recommendations: concrete next actions tied to the numbers. Focus: one sentence about the highest-value work today. ' .
+        'DATA=' . wp_json_encode($context);
+    $answer = lpseo_ai_request($config, $prompt);
+    if (is_wp_error($answer)) { return lpseo_ai_dashboard_fallback($stats); }
+    $doc = lpseo_decode_json_object($answer);
+    if (is_wp_error($doc)) { return lpseo_ai_dashboard_fallback($stats); }
+    $pick = static function ($v) { return is_string($v) ? trim($v) : ''; };
+    $headline = $pick($doc['headline'] ?? '');
+    $diagnosis = $pick($doc['diagnosis'] ?? '');
+    $focus = $pick($doc['focus'] ?? '');
+    $recommendations = [];
+    foreach ((array) ($doc['recommendations'] ?? []) as $item) {
+        $clean = $pick($item);
+        if ($clean !== '') { $recommendations[] = $clean; }
+        if (count($recommendations) >= 3) { break; }
+    }
+    if ($headline === '' || $diagnosis === '' || !$recommendations || $focus === '') {
+        return lpseo_ai_dashboard_fallback($stats);
+    }
+    return [
+        'headline' => sanitize_text_field($headline),
+        'diagnosis' => sanitize_textarea_field($diagnosis),
+        'recommendations' => array_map('sanitize_text_field', $recommendations),
+        'focus' => sanitize_textarea_field($focus),
+        'source' => 'ai',
+    ];
+}
+
+/** Deterministic report when AI is unavailable. */
+function lpseo_ai_dashboard_fallback(array $stats) {
+    $total = (int) ($stats['total'] ?? 0);
+    $drafts = (int) ($stats['drafts'] ?? 0);
+    $eligible = (int) ($stats['eligible'] ?? 0);
+    $support_draft = (int) ($stats['support_draft'] ?? 0);
+    $support_future = (int) ($stats['support_future'] ?? 0);
+    $recommendations = [];
+    if ($drafts > 0) { $recommendations[] = 'Selesaikan ' . $drafts . ' LP draft agar bisa diterbitkan.'; }
+    if ($eligible > 0) { $recommendations[] = 'Buat topik support untuk ' . $eligible . ' LP yang sudah disetujui.'; }
+    if ($support_draft > 0) { $recommendations[] = 'Tinjau ' . $support_draft . ' artikel draft sebelum dijadwalkan.'; }
+    if (!$recommendations) { $recommendations[] = 'Buat LP baru dari master penawaran yang sudah tersimpan.'; }
+    return [
+        'headline' => $total > 0 ? 'Produksi berjalan, rapikan yang menggantung' : 'Belum ada LP, mulai dari master jasa',
+        'diagnosis' => $total > 0
+            ? 'Ada ' . $total . ' LP dengan ' . $drafts . ' draft, ' . $eligible . ' siap support, dan ' . $support_future . ' artikel terjadwal.'
+            : 'Belum ada LP. Konfigurasi master jasa dan framework terlebih dahulu.',
+        'recommendations' => array_slice($recommendations, 0, 3),
+        'focus' => $drafts > 0 ? 'Selesaikan LP draft hari ini.' : 'Buat satu LP baru dan uji alur supportnya.',
+        'source' => 'local',
+    ];
+}
+
 /** Build the exact page-generation instruction used by the configured provider. */
 function lpseo_build_page_prompt(array $context, array $plan) {
     $settings = function_exists('lpseo_settings') ? lpseo_settings() : [];

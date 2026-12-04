@@ -4,7 +4,7 @@ Tags: landing page, seo, ai, local seo, silo
 Requires at least: 5.6
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.7.6
+Stable tag: 0.7.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,91 +26,94 @@ Updates are published as GitHub Releases on https://github.com/marzuki46/LP-SEO-
 
 == Changelog ==
 
-= 0.7.6 =
+= 0.7.7 =
+* Added an AI production report with a deterministic fallback and rebuilt the dashboard layout with balanced top, left, right, and bottom sections.
+
+= 0.7.7 =
 * Rebuilt the dashboard as a command center with production stats, next actions, a pipeline workbench, and system status.
 
-= 0.7.6 =
+= 0.7.7 =
 * Grouped the admin menu into production, content, master data, and operations sections with clear labels.
 
-= 0.7.6 =
+= 0.7.7 =
 * Replaced the LP tab list on Post Support with a searchable, filterable LP table and a dedicated support dashboard per LP.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added enable/disable switches for automatic topics, keyword intent, content, and image generation.
 * Rebuilt the Post Support page with category and LP filters plus create, schedule, publish, edit, and delete actions.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added a Post Support menu that groups support articles per LP with schedule and status details.
 * Lowered the default AI request timeout below common reverse-proxy gateway timeouts and made it configurable.
 
-= 0.7.6 =
+= 0.7.7 =
 * Reused the existing settings tab styling on the business category page and removed stray CSS patch markers.
 
-= 0.7.6 =
+= 0.7.7 =
 * Fixed semantic keyword duplication such as market name repeated twice in the prompt context.
 * Confirmed the Prompt Inspector and live LP generation share the same prompt builder including anti-slop rules.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added anti-slop writing rules to LP generation prompts, based on public anti-AI-slop guides, with an on/off setting and visible Prompt Inspector rules.
 
-= 0.7.6 =
+= 0.7.7 =
 * Replaced the pipe-delimited master-offer input with labeled fields and added a WhatsApp number to every offer.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added a dedicated Kategori Bisnis admin menu with a per-category catalog of saved offers and direct LP creation.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added keyword intent analysis before copywriting: required elements, user intent, business category, and local entities are saved into the brief and injected into the prompt.
 * Added a business category menu and a visible intent analysis panel in the LP wizard.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added a reusable master offer catalog for services/products with brand, pricing, image prompt, brief, and type.
 * Simplified the LP wizard: choose a master offer, market, and framework; optional local facts remain collapsed.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added a one-click copy action to Prompt Inspector for pasting the prepared prompt into an AI provider.
 
-= 0.7.6 =
+= 0.7.7 =
 * Prompt Inspector now uses the saved system brand, verified regional coverage, and optional default price cards.
 * Added keyword placement and anti-stuffing instructions; wizard can inherit configured package prices.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added Prompt Inspector to preview the exact LP generation instruction and sample BRIEF_JSON context before calling AI.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added a Framework LP visual library with pipeline stages, expandable details, output previews, and a direct use-in-wizard action.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added selectable LP content frameworks: Local Service Authority, Lead Generation, Product Showcase, and SEO Silo Hub.
 * Added framework default setting, wizard selector, dashboard catalog, and framework-aware section planning.
 
-= 0.7.6 =
+= 0.7.7 =
 * Refined the LP shell toward the reference structure with always-visible inquiry CTA, Services/Pacakges navigation, Blog and regional navigation.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added natural early SEO copy with target keyword and regional coverage in the opening paragraph.
 * Added persuasive footer copy and root-domain copyright link; support cards now use a mixed featured layout.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added a visible outline-first workflow for LP and support content before copy generation.
 * Improved semantic/entity integration and removed raw SEO keyword chip dumps from LP content.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added professional region coverage cards with Wonogiri districts and surrounding-area maps for Solo, Semarang, Surabaya, and Malang.
 * Added a persistent Blog navigation and support-content cards on LPs.
 
-= 0.7.6 =
+= 0.7.7 =
 * Refined LP presentation with an editorial hero, cleaner content sections, and a professional branded footer.
 * Strengthened image prompts to avoid text, logos, and watermarks.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added an AI button to generate the differentiating local facts in the minisite wizard, with safe local fallback and review warning.
 
-= 0.7.6 =
+= 0.7.7 =
 * Added 9Router text-model discovery with Claude suggestions.
 * Made keyword variants and admin copy category-aware for services, digital products, physical products, and Amazon.
 
-= 0.7.6 =
+= 0.7.7 =
 * Support posts now always link to the landing page permalink, never the root domain (breadcrumb Home and footer main-site links removed).
 
 = 0.5.1 =

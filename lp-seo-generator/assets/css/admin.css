@@ -108,23 +108,50 @@
 .lpseo-business-grid h2 { margin-top: 0; font-size: 1.1rem; }
 .lpseo-offer-form { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
 .lpseo-offer-form label { display: grid; gap: .25rem; font-weight: 600; }
-+.lpseo-post-group { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
-+.lpseo-post-group h2 { margin-top: 0; font-size: 1.15rem; }
-+.lpseo-post-actions { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
-+.lpseo-post-actions input[type="datetime-local"] { min-width: 190px; }
-+.lpseo-post-create { margin: .5rem 0; }
-+.lpseo-command-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
-+.lpseo-next-list, .lpseo-status-list { list-style: none; margin: 0; padding: 0; }
-+.lpseo-next-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .65rem 0; border-bottom: 1px solid #f0f0f1; }
-+.lpseo-next-list span { flex: 1 1 180px; color: #50575e; font-size: 12px; }
-+.lpseo-status-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid #f0f0f1; }
-+.lpseo-status-list strong { color: #1f5a44; }
-+.lpseo-pipeline-small { grid-template-columns: 1fr; gap: .5rem; }
-+.lpseo-pipeline-small li { min-height: 0; display: grid; grid-template-columns: 1fr auto; border-top-width: 3px; }
-+.lpseo-pipeline-small li strong { grid-column: 1/-1; }
-+.lpseo-pipeline-small li a { text-decoration: none; color: #1f5a44; font-weight: 600; }
-+.lpseo-dashboard-maintenance { margin-top: 1rem; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: .75rem 1rem; }
-+.lpseo-dashboard-maintenance summary { cursor: pointer; }
+.lpseo-post-group { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
+.lpseo-post-group h2 { margin-top: 0; font-size: 1.15rem; }
+.lpseo-post-actions { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
+.lpseo-post-actions input[type="datetime-local"] { min-width: 190px; }
+.lpseo-post-create { margin: .5rem 0; }
+.lpseo-command-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+.lpseo-next-list, .lpseo-status-list { list-style: none; margin: 0; padding: 0; }
+.lpseo-next-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .65rem 0; border-bottom: 1px solid #f0f0f1; }
+.lpseo-next-list span { flex: 1 1 180px; color: #50575e; font-size: 12px; }
+.lpseo-status-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid #f0f0f1; }
+.lpseo-status-list strong { color: #1f5a44; }
+.lpseo-pipeline-small { grid-template-columns: 1fr; gap: .5rem; }
+.lpseo-pipeline-small li { min-height: 0; display: grid; grid-template-columns: 1fr auto; border-top-width: 3px; }
+.lpseo-pipeline-small li strong { grid-column: 1/-1; }
+.lpseo-pipeline-small li a { text-decoration: none; color: #1f5a44; font-weight: 600; }
+.lpseo-dashboard-maintenance { margin-top: 1rem; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: .75rem 1rem; }
+.lpseo-dashboard-maintenance summary { cursor: pointer; }
+.lpseo-hero { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.5rem; padding: 1.5rem; margin: 1rem 0; background: #1f5a44; color: #fff; border-radius: 12px; }
+.lpseo-hero h2 { margin: .25rem 0 .5rem; color: #fff; font-size: 1.7rem; line-height: 1.2; }
+.lpseo-hero p { color: rgba(255,255,255,.82); max-width: 52ch; }
+.lpseo-hero .lpseo-eyebrow { color: #b6e2b6; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.lpseo-hero .button { margin-top: .65rem; margin-right: .4rem; }
+.lpseo-hero .button:not(.button-primary) { color: #fff; border-color: rgba(255,255,255,.45); background: transparent; }
+.lpseo-hero-score { align-self: center; min-width: 170px; padding: 1rem 1.25rem; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.22); border-radius: 10px; }
+.lpseo-hero-score span, .lpseo-hero-score small { display: block; color: rgba(255,255,255,.72); }
+.lpseo-hero-score strong { display: block; font-size: 2.2rem; line-height: 1.1; margin: .25rem 0; }
+.lpseo-command-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.lpseo-command-grid .lpseo-dashboard-card { min-width: 0; }
+.lpseo-ai-report { grid-column: 1 / -1; }
+.lpseo-command-grid { align-items: start; }
+.lpseo-command-grid > .lpseo-dashboard-card:nth-child(2),
+.lpseo-command-grid > .lpseo-dashboard-card:nth-child(3) { min-height: 0; }
+.lpseo-command-grid > .lpseo-dashboard-card:last-of-type { grid-column: 1 / -1; max-width: none; }
+.lpseo-status-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1.5rem; }
+.lpseo-ai-report .section-heading, .lpseo-ai-report .lpseo-section-heading { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
+.lpseo-ai-report h2 { margin-top: 0; }
+.lpseo-report-source { white-space: nowrap; background: #edf7ed; color: #0a5d0a; border: 1px solid #b6e2b6; border-radius: 999px; padding: .15rem .6rem; font-size: 11px; font-weight: 700; }
+.lpseo-report-diagnosis { color: #1d2327; font-size: 1rem; line-height: 1.6; }
+.lpseo-report-list { margin: .5rem 0 1rem 1.2rem; color: #50575e; }
+.lpseo-report-list li { margin: .35rem 0; }
+.lpseo-report-focus { padding: .75rem 1rem; background: #f0f6f2; border-left: 4px solid #1f5a44; border-radius: 4px; }
+.lpseo-recent { margin-top: 1rem; }
+.lpseo-recent h2 { margin-top: 0; }
+@media (max-width: 960px) { .lpseo-command-grid { grid-template-columns: 1fr; } .lpseo-ai-report { grid-column: auto; grid-row: auto; } }
 .lpseo-lp-tabs { display:flex; flex-wrap:wrap; gap:.25rem; border-bottom:1px solid #dcdcde; margin:1rem 0; }
 .lpseo-lp-tabs a { text-decoration:none; padding:.5rem .75rem; border-radius:4px 4px 0 0; color:#1f5a44; font-weight:600; }
 .lpseo-lp-tabs a.current { background:#1f5a44; color:#fff; }

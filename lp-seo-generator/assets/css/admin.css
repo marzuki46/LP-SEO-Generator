@@ -109,6 +109,8 @@
 +.lpseo-business-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
 +.lpseo-business-grid article { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1.1rem; }
 +.lpseo-business-grid h2 { margin-top: 0; font-size: 1.1rem; }
++.lpseo-offer-form { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
++.lpseo-offer-form label { display: grid; gap: .25rem; font-weight: 600; }
 .lpseo-lp-tabs { display:flex; flex-wrap:wrap; gap:.25rem; border-bottom:1px solid #dcdcde; margin:1rem 0; }
 .lpseo-lp-tabs a { text-decoration:none; padding:.5rem .75rem; border-radius:4px 4px 0 0; color:#1f5a44; font-weight:600; }
 .lpseo-lp-tabs a.current { background:#1f5a44; color:#fff; }

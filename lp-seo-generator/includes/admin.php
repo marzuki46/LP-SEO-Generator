@@ -430,6 +430,43 @@ function lpseo_frameworks_page() {
     echo '<script>(function(){var s=document.getElementById("lpseo-framework-select");if(s){s.addEventListener("change",function(){window.location.href="' . esc_url(admin_url('admin.php?page=lpseo-frameworks')) . '&framework="+encodeURIComponent(s.value);});}var b=document.getElementById("lpseo-copy-prompt"),t=document.getElementById("lpseo-prompt-preview"),m=document.getElementById("lpseo-copy-prompt-status");if(b&&t){b.addEventListener("click",function(){t.select();if(navigator.clipboard){navigator.clipboard.writeText(t.value);}else{document.execCommand("copy");}if(m){m.textContent="Prompt disalin.";}});}})();</script>';
 }
 
+/** Save a structured offer into the shared master catalog option. */
+add_action('admin_post_lpseo_save_offer', function () {
+    if (!current_user_can('edit_pages')) { wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]); }
+    check_admin_referer('lpseo_save_offer');
+    $settings = lpseo_settings();
+    $offers = function_exists('lpseo_master_offers') ? lpseo_master_offers($settings) : [];
+    $category = isset($_POST['category']) && is_string($_POST['category']) ? sanitize_key($_POST['category']) : 'jasa';
+    $categories = function_exists('lpseo_business_categories') ? lpseo_business_categories() : ['jasa' => []];
+    if (!isset($categories[$category])) { $category = 'jasa'; }
+    $name = isset($_POST['offer_name']) && is_string($_POST['offer_name']) ? sanitize_text_field(wp_unslash($_POST['offer_name'])) : '';
+    if ($name !== '') {
+        $slug = sanitize_key(sanitize_title($name));
+        $pick = static function ($key) {
+            return isset($_POST[$key]) && is_string($_POST[$key]) ? sanitize_text_field(wp_unslash($_POST[$key])) : '';
+        };
+        $brief = isset($_POST['offer_brief']) && is_string($_POST['offer_brief']) ? sanitize_textarea_field(wp_unslash($_POST['offer_brief'])) : '';
+        $image_prompt = isset($_POST['offer_image_prompt']) && is_string($_POST['offer_image_prompt']) ? sanitize_textarea_field(wp_unslash($_POST['offer_image_prompt'])) : '';
+        $offers[$slug] = [
+            'name' => $name, 'category' => $category, 'brand' => $pick('offer_brand'),
+            'price' => $pick('offer_price'), 'image_prompt' => $image_prompt,
+            'brief' => $brief, 'phone' => $pick('offer_phone'),
+            'type' => ['produk_digital' => 'digital', 'produk_fisik' => 'physical', 'amazon' => 'amazon'][$category] ?? 'service',
+        ];
+        $lines = [];
+        foreach ($offers as $offer) {
+            $lines[] = implode(' | ', [
+                $offer['name'], $offer['category'], $offer['brand'], $offer['price'],
+                $offer['image_prompt'], $offer['brief'], $offer['phone'] ?? '',
+            ]);
+        }
+        $settings['master_offers'] = implode("\n", $lines);
+        update_option('lpseo_settings', $settings);
+    }
+    wp_safe_redirect(add_query_arg(['page' => 'lpseo-businesses', 'kategori' => $category, 'saved' => '1'], admin_url('admin.php')));
+    exit;
+});
+
 /** Dedicated business-category catalog, separate from framework and settings. */
 function lpseo_businesses_page() {
     if (!current_user_can('edit_pages')) {
@@ -442,6 +479,7 @@ function lpseo_businesses_page() {
     if ($active !== '' && !isset($categories[$active])) { $active = ''; }
     echo '<div class="wrap lpseo-admin lpseo-business-page"><h1>Kategori Bisnis</h1>';
     echo '<p class="lpseo-admin-intro">Pilih kategori bisnis untuk melihat penawaran, contoh keyword, dan cara AI memahami niat pencari. Setiap kategori bisa langsung dipakai membuat LP.</p>';
+    if (isset($_GET['saved'])) { echo '<p class="lpseo-notice" role="status">Penawaran disimpan.</p>'; }
     echo '<nav class="lpseo-business-tabs" aria-label="Kategori bisnis">';
     foreach ($categories as $key => $category) {
         $url = add_query_arg(['page' => 'lpseo-businesses', 'kategori' => $key], admin_url('admin.php'));
@@ -459,15 +497,28 @@ function lpseo_businesses_page() {
         $category = $categories[$active];
         echo '<h2>' . esc_html($category['label']) . '</h2><p>' . esc_html($category['intent']) . '</p>';
         $filtered = array_filter($offers, static function ($offer) use ($active) { return ($offer['category'] ?? '') === $active; });
-        echo '<table class="widefat striped"><thead><tr><th>Penawaran</th><th>Brand</th><th>Harga</th><th>Brief</th><th>Aksi</th></tr></thead><tbody>';
+        echo '<h2>Tambah penawaran baru</h2>';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="lpseo-offer-form"><input type="hidden" name="action" value="lpseo_save_offer">';
+        wp_nonce_field('lpseo_save_offer');
+        echo '<input type="hidden" name="category" value="' . esc_attr($active) . '">';
+        echo '<p><label>Nama jasa/produk <input type="text" name="offer_name" class="regular-text" required placeholder="Pembuatan Website"></label></p>';
+        echo '<p><label>Brand <input type="text" name="offer_brand" class="regular-text" placeholder="Marzuki Studio"></label></p>';
+        echo '<p><label>Nomor WhatsApp <input type="tel" name="offer_phone" class="regular-text" placeholder="08123456789"></label></p>';
+        echo '<p><label>Harga <input type="text" name="offer_price" class="regular-text" placeholder="Rp 1.500.000"></label></p>';
+        echo '<p><label>Prompt gambar/icon <textarea name="offer_image_prompt" rows="2" class="large-text" placeholder="Ilustrasi website profesional untuk UMKM"></textarea></label></p>';
+        echo '<p><label>Brief penawaran <textarea name="offer_brief" rows="3" class="large-text" placeholder="Jasa pembuatan website untuk UMKM dan bisnis lokal"></textarea></label></p>';
+        submit_button('Simpan penawaran', 'primary');
+        echo '</form>';
+        echo '<h2>Penawaran tersimpan</h2>';
+        echo '<table class="widefat striped"><thead><tr><th>Penawaran</th><th>Brand</th><th>WA</th><th>Harga</th><th>Brief</th><th>Aksi</th></tr></thead><tbody>';
         if (!$filtered) {
-            echo '<tr><td colspan="5">Belum ada penawaran untuk kategori ini. Tambahkan di Pengaturan → Umum → Master jasa/produk.</td></tr>';
+            echo '<tr><td colspan="6">Belum ada penawaran untuk kategori ini.</td></tr>';
         }
         foreach ($filtered as $offer) {
-            echo '<tr><td><strong>' . esc_html($offer['name']) . '</strong></td><td>' . esc_html($offer['brand']) . '</td><td>' . esc_html($offer['price']) . '</td><td>' . esc_html($offer['brief']) . '</td><td><a class="button button-primary" href="' . esc_url(add_query_arg(['page' => 'lpseo-create', 'framework' => 'aida', 'master' => $offer['name']], admin_url('admin.php'))) . '">Buat LP</a></td></tr>';
+            echo '<tr><td><strong>' . esc_html($offer['name']) . '</strong></td><td>' . esc_html($offer['brand']) . '</td><td>' . esc_html($offer['phone'] ?? '') . '</td><td>' . esc_html($offer['price']) . '</td><td>' . esc_html($offer['brief']) . '</td><td><a class="button button-primary" href="' . esc_url(add_query_arg(['page' => 'lpseo-create', 'framework' => 'aida', 'master' => $offer['name']], admin_url('admin.php'))) . '">Buat LP</a></td></tr>';
         }
         echo '</tbody></table>';
-        echo '<p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-businesses')) . '">Semua kategori</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-settings&tab=umum')) . '">Kelola master penawaran</a></p>';
+        echo '<p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-businesses')) . '">Semua kategori</a></p>';
     }
     echo '</div>';
 }
@@ -1075,7 +1126,7 @@ function lpseo_settings_page() {
         'posts_per_day' => ['Jumlah post per hari', 'text'],
         'brand' => ['Brand utama (dipakai LP bila brand khusus kosong)', 'text'],
         'default_price_cards' => ['Paket & harga default (Nama | Harga | Deskripsi | Fitur)', 'textarea', 'Satu paket per baris; harga hanya jika benar-benar disepakati'],
-        'master_offers' => ['Master jasa/produk (Nama | Kategori bisnis | Brand | Harga | Prompt gambar/icon | Brief)', 'textarea', 'Satu penawaran per baris. Contoh: Pembuatan Website | jasa | Marzuki Studio | Rp 1.500.000 | Website profesional UMKM | Jasa website lokal'],
+        'master_offers' => ['Master jasa/produk (disimpan otomatis dari form Kategori Bisnis)', 'hidden', ''],
         'brief' => ['Brief brand global', 'textarea'], 'brands' => ['Brand tersimpan (satu nama per baris)', 'textarea'],
         'gemini_model' => ['Model Gemini', 'text'], 'gemini_key' => ['API key Gemini', 'password'],
         'router_url' => ['Base URL HTTPS 9Router (termasuk /v1 jika diperlukan)', 'url'],
@@ -1181,6 +1232,8 @@ function lpseo_input($group, $key, $definition, $value) {
         echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="password" value="" autocomplete="new-password" spellcheck="false">';
     } elseif ($type === 'url') {
         echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="url" value="' . esc_attr($value) . '" autocomplete="off" spellcheck="false">';
+    } elseif ($type === 'hidden') {
+        echo '<input type="hidden" id="' . $id . '" name="' . $name . '" value="' . esc_attr($value) . '">';
     } else {
         $list = isset($definition[3]) && is_string($definition[3]) ? ' list="' . esc_attr($definition[3]) . '"' : '';
         echo '<input class="regular-text" id="' . $id . '" name="' . $name . '" type="' . esc_attr($type) .

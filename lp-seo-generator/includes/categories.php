@@ -100,7 +100,7 @@ function lpseo_master_offers(array $settings = []) {
     $offers = [];
     foreach (preg_split('/\R/u', $raw) ?: [] as $line) {
         $parts = array_map('trim', explode('|', $line, 6));
-        [$name, $category, $brand, $price, $image_prompt, $brief] = array_pad($parts, 6, '');
+        [$name, $category, $brand, $price, $image_prompt, $brief, $phone] = array_pad($parts, 7, '');
         if ($name === '') { continue; }
         $slug = sanitize_key(sanitize_title($name));
         if ($slug === '' || isset($offers[$slug])) { continue; }
@@ -111,6 +111,7 @@ function lpseo_master_offers(array $settings = []) {
             'category' => isset($categories[$category]) ? $category : 'jasa',
             'brand' => $brand, 'price' => $price,
             'image_prompt' => $image_prompt, 'brief' => $brief,
+            'phone' => $phone,
             'type' => $type,
         ];
     }

@@ -1,9 +1,9 @@
 {
-  "version": "0.6.2",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.2/lp-seo-generator-0.6.2.zip",
+  "version": "0.6.3",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.3/lp-seo-generator-0.6.3.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Framework detail kini menampilkan Prompt Inspector dengan prompt dan BRIEF_JSON contoh yang dikirim ke AI.</li><li>Prompt generator dipusatkan pada builder yang sama agar preview tetap sinkron dengan runtime.</li></ul>"
+  "changelog": "<ul><li>Prompt Inspector kini mengambil brand sistem, cakupan wilayah terverifikasi, dan paket harga default.</li><li>Ditambahkan aturan penempatan keyword, anti-keyword-stuffing, serta pewarisan harga ke wizard.</li></ul>"
 }

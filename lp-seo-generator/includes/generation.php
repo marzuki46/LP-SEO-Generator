@@ -528,6 +528,20 @@ function lpseo_cta_html(array $brief, array $settings = []) {
 }
 
 /** Price card data (1-4) supplied by the user; prices are never invented. */
+function lpseo_default_price_cards(array $settings = []) {
+    $raw = isset($settings['default_price_cards']) && is_string($settings['default_price_cards']) ? trim($settings['default_price_cards']) : '';
+    if ($raw === '') { return []; }
+    $cards = [];
+    foreach (preg_split('/\R/u', $raw) ?: [] as $line) {
+        $parts = array_map('trim', explode('|', $line, 4));
+        [$title, $price, $description, $features] = array_pad($parts, 4, '');
+        if ($title === '' && $price === '') { continue; }
+        $cards[] = ['title' => $title, 'price' => $price, 'description' => $description, 'features' => $features];
+        if (count($cards) >= 4) { break; }
+    }
+    return $cards;
+}
+
 function lpseo_price_cards_data(array $brief) {
     if (($brief['type'] ?? 'service') === 'amazon') {
         return [];
@@ -1127,6 +1141,7 @@ function lpseo_generate_page(array $brief, array $settings) {
             'case' => (string) ($brief['local_case'] ?? ''),
             'price' => (string) ($brief['local_price'] ?? ''),
             'contact' => (string) ($brief['local_contact'] ?? ''),
+            'regional_coverage' => function_exists('lpseo_region_areas') ? lpseo_region_areas((string) ($brief['market'] ?? '')) : [],
         ],
         'lp_outline' => lpseo_parse_terms($brief['lp_outline'] ?? '') ?: ($intel['lp_outline'] ?? ''),
         'support_outline' => lpseo_parse_terms($brief['support_outline'] ?? '') ?: ($intel['support_outline'] ?? ''),
@@ -1169,7 +1184,9 @@ function lpseo_build_page_prompt(array $context, array $plan) {
         'Follow lp_outline order exactly; support_outline is only the SILO plan and must NOT be written here. ' .
         'Use only transactional semantic_keywords appropriate to offer_type (service/product/digital/Amazon), plus price/package intent and market. ' .
         'NEVER use informational support_keywords (cara memilih, biaya, checklist, terbaik) here. ' .
-        'Use local_facts in the area/proof/pricing/contact sections so this city page is distinct. ' .
+        'Use local_facts and regional_coverage naturally in hero, service, area, proof, pricing, FAQ and contact sections. ' .
+        'Mention important nearby cities or districts in context; never dump a comma-separated location list or create doorway copy. ' .
+        'Place the primary keyword in the hero heading, one relevant subheading, the opening copy, and 1-2 FAQ questions without repetition or awkward duplication. ' .
         'Use semantic_keywords and entities naturally in relevant headings, paragraphs, bullets and FAQ; do not dump keywords or hide them. ' .
         'Rules: paragraphs max ' . \LPSEO\Generation\QualityGate::MAX_PARAGRAPH_WORDS . ' words; no filler sentences; ' .
         'total ' . LPSEO_MIN_WORDS . '-700 words (target ' . LPSEO_TARGET_WORDS . '); benefit-led headings; scannable bullets/cards. ' .
@@ -1185,12 +1202,17 @@ function lpseo_page_prompt_preview($keyword, $market, $framework = 'aida', $type
     $brief = ['keyword' => trim((string) $keyword), 'market' => trim((string) $market), 'type' => $type, 'framework' => $framework];
     $plan = lpseo_section_plan($brief);
     $terms = function_exists('lpseo_term_sets') ? lpseo_term_sets($brief, []) : ['semantic' => [], 'entities' => []];
+    $settings = function_exists('lpseo_settings') ? lpseo_settings() : [];
+    $brand = function_exists('lpseo_brand') ? lpseo_brand($brief, $settings) : '';
+    $brand = $brand !== '' ? $brand : 'Brand belum diatur di Pengaturan LP SEO';
+    $region = function_exists('lpseo_region_areas') ? lpseo_region_areas($brief['market']) : ['items' => []];
+    $price_cards = function_exists('lpseo_default_price_cards') ? lpseo_default_price_cards($settings) : [];
     $context = [
-        'schema_version' => 1, 'brand' => 'Nama brand Anda', 'target_keyword' => $brief['keyword'],
+        'schema_version' => 1, 'brand' => $brand, 'target_keyword' => $brief['keyword'],
         'market' => $brief['market'], 'offer_type' => $type, 'offer_facts' => 'Masukkan fakta penawaran yang terverifikasi.',
         'language' => 'id-ID', 'framework' => $framework, 'section_instructions' => $plan,
-        'category_facts' => [], 'price_cards' => [], 'semantic_keywords' => $terms['semantic'] ?? [],
-        'support_keywords' => [], 'entities' => $terms['entities'] ?? [], 'local_facts' => [],
+        'category_facts' => ['regional_coverage' => $region], 'price_cards' => $price_cards, 'semantic_keywords' => $terms['semantic'] ?? [],
+        'support_keywords' => [], 'entities' => $terms['entities'] ?? [], 'local_facts' => ['regional_coverage' => $region],
         'lp_outline' => array_keys($plan), 'support_outline' => [], 'date' => wp_date('Y-m-d'),
     ];
     return lpseo_build_page_prompt($context, $plan);

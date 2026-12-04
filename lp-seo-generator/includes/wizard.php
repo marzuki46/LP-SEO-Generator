@@ -233,11 +233,17 @@ add_action('admin_post_lpseo_wizard_step1', function () {
     if ($cards > 4) {
         $cards = 4;
     }
+    $default_cards = function_exists('lpseo_default_price_cards') ? lpseo_default_price_cards($wizard_settings) : [];
+    if ($cards === 0 && $default_cards) {
+        $cards = count($default_cards);
+        $brief['pricing_count'] = (string) $cards;
+    }
     for ($i = 1; $i <= $cards; $i++) {
-        $brief['price_' . $i . '_title'] = 'Paket ' . $i;
-        $brief['price_' . $i . '_price'] = 'Hubungi kami';
-        $brief['price_' . $i . '_desc'] = 'Penawaran paket ' . $i;
-        $brief['price_' . $i . '_features'] = 'Detail mengikuti kebutuhan';
+        $default = $default_cards[$i - 1] ?? [];
+        $brief['price_' . $i . '_title'] = $default['title'] ?? 'Paket ' . $i;
+        $brief['price_' . $i . '_price'] = $default['price'] ?? 'Hubungi kami';
+        $brief['price_' . $i . '_desc'] = $default['description'] ?? 'Penawaran paket ' . $i;
+        $brief['price_' . $i . '_features'] = $default['features'] ?? 'Detail mengikuti kebutuhan';
     }
     update_post_meta($post, '_lpseo_brief', wp_slash($brief));
     lpseo_apply_url_structure($post, $brief);
@@ -475,7 +481,9 @@ function lpseo_wizard_page() {
                 'input type="text" name="' . $key . '" class="regular-text" placeholder="' . esc_attr($cfg[2]) . '">') . '</label></p>';
         }
         echo '</fieldset>';
-        echo '<p><label>Jumlah price card <select name="pricing_count"><option value="0">Tanpa kartu harga</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label></p>';
+        $default_price_cards = function_exists('lpseo_default_price_cards') ? lpseo_default_price_cards(lpseo_settings()) : [];
+        $default_count = count($default_price_cards);
+        echo '<p><label>Jumlah price card <select name="pricing_count"><option value="0"' . selected(0, $default_count ? $default_count : 0, false) . '>Tanpa kartu harga</option><option value="1"' . selected(1, $default_count, false) . '>1</option><option value="2"' . selected(2, $default_count, false) . '>2</option><option value="3"' . selected(3, $default_count, false) . '>3</option><option value="4"' . selected(4, $default_count, false) . '>4</option></select></label> <span class="lpseo-hint">Harga default diambil dari Pengaturan jika sudah diisi.</span></p>';
         echo '<p><label>Struktur URL (induk) <input type="text" name="parent_path" class="regular-text" placeholder="jasa/seo"></label> ' .
             '<span class="lpseo-hint">Default otomatis dari keyword dan jenis penawaran; pasar/kota menjadi slug halaman.</span></p>';
         echo '<p><label>Slug halaman <input type="text" name="slug" class="regular-text" placeholder="semarang"></label></p>';

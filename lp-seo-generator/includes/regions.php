@@ -19,7 +19,7 @@ function lpseo_region_areas($market) {
         ],
         'sukoharjo' => [
             'title' => 'Kecamatan di Kabupaten Sukoharjo', 'mode' => 'districts',
-            'items' => ['Baki', 'Bendosari', 'Bulu', 'Gatak', 'Grogol', 'Kartasura', 'Mojolaban', 'Nguter', 'Polokarto', 'Sukoharjo', 'Tawangsari', 'Weru'],
+            'items' => ['Baki', 'Bendosari', 'Bulu', 'Gatak', 'Grogol', 'Kartasura', 'Mojolaban', 'Nguter', 'Polokarto', 'Sukoharjo', 'Tawangsari', 'Weru', 'Solo Baru'],
         ],
         'semarang' => [
             'title' => 'Kabupaten/kota sekitar Semarang', 'mode' => 'surrounding',

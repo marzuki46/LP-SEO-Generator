@@ -476,7 +476,7 @@ function lpseo_wizard_page() {
             echo '<option value="' . esc_attr($key) . '">' . esc_html($label) . '</option>';
         }
         echo '</select></label></p>';
-        echo '<p><label>Keyword target <input type="text" name="keyword" class="regular-text" placeholder="otomatis dari master + kota"></label></p>';
+        echo '<p><label>Keyword target <div style="display:flex;gap:.50rem;align-items:center;margin-top:.25rem;"><input type="text" name="keyword" class="regular-text" placeholder="otomatis dari master + kota" style="flex:1;"><button type="button" class="button" id="lpseo-keyword-generate">✨ Generate riset AI</button></div></label> <span class="lpseo-keyword-suggest-status" role="status" aria-live="polite" style="margin-left:.5rem;color:#0a5d0a;font-weight:600;"></span></p>';
         // Keyword intelligence runs on first keyword entry and is reviewed before copy/design.
         echo '<input type="hidden" name="keyword_intent" id="lpseo-keyword-intent">';
         echo '<section class="lpseo-intent-analysis"><h2>2. Pemahaman target keyword oleh AI</h2><p class="lpseo-hint">Sebelum copy dibuat, AI menafsirkan apa yang wajib ada dan apa yang diinginkan pengguna. Hasil ini disimpan ke brief dan dipakai sebagai bahan prompt generator LP.</p><div id="lpseo-intent-result" aria-live="polite"><p class="lpseo-hint">Isi keyword atau pilih master jasa untuk melihat analisis.</p></div></section>';

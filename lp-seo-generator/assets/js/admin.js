@@ -92,8 +92,43 @@
                 .then(function () { btn.disabled = false; });
         }); }
 
-        // Keyword intelligence: as soon as the first keyword is entered, derive
-        // semantic keywords, entities and outlines before full copy is written.
+        var genBtn = document.getElementById('lpseo-keyword-generate');
+        var genStatus = document.querySelector('.lpseo-keyword-suggest-status');
+        if (genBtn && kwEl) {
+            genBtn.addEventListener('click', function () {
+                var keyword = kwEl.value.trim();
+                if (!keyword) {
+                    if (genStatus) { genStatus.textContent = 'Isi keyword target terlebih dahulu.'; }
+                    return;
+                }
+                genBtn.disabled = true;
+                if (genStatus) { genStatus.textContent = '✨ Menganalisis keyword dengan AI...'; }
+                var data = new FormData();
+                data.append('action', 'lpseo_keyword_intel');
+                data.append('_ajax_nonce', cfg.nonce || '');
+                data.append('keyword', keyword);
+                ['market', 'type', 'language', 'framework', 'business_category'].forEach(function (k) {
+                    var el = field(k);
+                    if (el) { data.append(k, el.value); }
+                });
+                fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: data })
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        genBtn.disabled = false;
+                        if (!res || !res.success || !res.data) {
+                            if (genStatus) { genStatus.textContent = 'Gagal memuat riset AI.'; }
+                            return;
+                        }
+                        applyIntel(res.data);
+                        renderIntent(res.data.keyword_intent);
+                        if (genStatus) { genStatus.textContent = '✅ Riset AI berhasil (entitas, semantic, outline & intent diperbarui).'; }
+                    })
+                    .catch(function () {
+                        genBtn.disabled = false;
+                        if (genStatus) { genStatus.textContent = 'Koneksi gagal.'; }
+                    });
+            });
+        }
         var renderIntent = function (intent) {
             var box = document.getElementById('lpseo-intent-result');
             if (!box || !intent) { return; }

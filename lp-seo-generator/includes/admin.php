@@ -524,36 +524,117 @@ function lpseo_businesses_page() {
     echo '</div>';
 }
 
-/** Support posts grouped by LP with per-LP scheduling controls. */
+/** Create, schedule, publish, or delete one support post from the plugin. */
+add_action('admin_post_lpseo_post_action', function () {
+    if (!current_user_can('edit_pages')) { wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]); }
+    check_admin_referer('lpseo_post_action');
+    $lp_id = isset($_POST['lp_id']) ? absint($_POST['lp_id']) : 0;
+    $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
+    $op = isset($_POST['post_op']) ? sanitize_key((string) $_POST['post_op']) : '';
+    $redirect = add_query_arg(['page' => 'lpseo-posts', 'lp_id' => $lp_id], admin_url('admin.php'));
+    if ($op === 'create') {
+        $brief = get_post_meta($lp_id, '_lpseo_brief', true);
+        $brief = is_array($brief) ? $brief : [];
+        $topics = lpseo_support_topics($brief, $lp_id);
+        $topic = $topics[0] ?? ['title' => 'Artikel pendukung', 'keyword' => (string) ($brief['keyword'] ?? ''), 'funnel' => 'tofu'];
+        $draft = lpseo_support_article_or_local($lp_id, $brief, $topic);
+        if (!is_wp_error($draft)) {
+            lpseo_schedule_support_post($draft, 0);
+            $redirect = add_query_arg(['page' => 'lpseo-posts', 'lp_id' => $lp_id, 'created' => '1'], admin_url('admin.php'));
+        }
+    } elseif ($post_id && get_post_type($post_id) === 'post') {
+        if ($op === 'publish') {
+            wp_update_post(['ID' => $post_id, 'post_status' => 'publish']);
+            delete_post_meta($post_id, '_lpseo_scheduled_for');
+        } elseif ($op === 'draft') {
+            wp_update_post(['ID' => $post_id, 'post_status' => 'draft']);
+        } elseif ($op === 'schedule') {
+            $when = isset($_POST['schedule_date']) ? sanitize_text_field(wp_unslash($_POST['schedule_date'])) : '';
+            $timestamp = $when !== '' ? strtotime($when) : strtotime('+1 day 09:00');
+            if ($timestamp && $timestamp > current_time('timestamp')) {
+                $date = date('Y-m-d H:i:s', $timestamp);
+                update_post_meta($post_id, '_lpseo_scheduled_for', $date);
+                wp_clear_scheduled_hook('lpseo_publish_support', [$post_id]);
+                wp_schedule_single_event(strtotime((string) get_gmt_from_date($date)), 'lpseo_publish_support', [$post_id]);
+                wp_update_post(['ID' => $post_id, 'post_status' => 'future', 'post_date' => $date]);
+            }
+        } elseif ($op === 'delete') {
+            wp_delete_post($post_id, true);
+        }
+    }
+    wp_safe_redirect($redirect);
+    exit;
+});
+
+/** Support post dashboard: LP selector, category filter, and full post CRUD. */
 function lpseo_posts_page() {
     if (!current_user_can('edit_pages')) { wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]); }
     $requested = isset($_GET['lp_id']) ? absint($_GET['lp_id']) : 0;
+    $category = isset($_GET['kategori']) ? sanitize_key((string) $_GET['kategori']) : '';
     echo '<div class="wrap lpseo-admin lpseo-posts-page"><h1>Post Support</h1>';
-    echo '<p class="lpseo-admin-intro">Artikel pendukung dikelompokkan per LP. Jadwalkan atau terbitkan artikel tanpa keluar dari plugin.</p>';
+    echo '<p class="lpseo-admin-intro">Pilih LP untuk melihat dashboard support content. Di halaman ini Anda bisa membuat, menjadwalkan, menerbitkan, mengedit, dan menghapus artikel.</p>';
+    if (isset($_GET['created'])) { echo '<p class="lpseo-notice" role="status">Artikel baru dibuat.</p>'; }
     $pages = lpseo_managed_pages();
-    echo '<nav class="lpseo-settings-tabs" aria-label="LP">';
-    echo '<a class="' . esc_attr($requested === 0 ? 'active' : '') . '" href="' . esc_url(admin_url('admin.php?page=lpseo-posts')) . '">Semua LP</a>';
-    foreach ($pages as $page) {
-        echo '<a class="' . esc_attr($requested === (int) $page->ID ? 'active' : '') . '" href="' . esc_url(add_query_arg(['page' => 'lpseo-posts', 'lp_id' => $page->ID], admin_url('admin.php'))) . '">' . esc_html($page->post_title) . '</a>';
+    if ($requested === 0 && $pages) { $requested = (int) $pages[0]->ID; }
+    echo '<nav class="lpseo-settings-tabs" aria-label="Kategori bisnis">';
+    echo '<a class="' . esc_attr($category === '' ? 'active' : '') . '" href="' . esc_url(admin_url('admin.php?page=lpseo-posts')) . '">Semua kategori</a>';
+    foreach ((function_exists('lpseo_business_categories') ? lpseo_business_categories() : []) as $cat_slug => $cat_def) {
+        echo '<a class="' . esc_attr($category === $cat_slug ? 'active' : '') . '" href="' . esc_url(add_query_arg(['page' => 'lpseo-posts', 'kategori' => $cat_slug], admin_url('admin.php'))) . '">' . esc_html($cat_def['label']) . '</a>';
     }
     echo '</nav>';
-    $filtered = $requested ? array_values(array_filter($pages, static function ($p) use ($requested) { return (int) $p->ID === $requested; })) : $pages;
-    foreach ($filtered as $page) {
-        $posts = get_posts([
-            'post_type' => 'post', 'post_status' => ['draft', 'pending', 'future', 'publish', 'private'],
-            'numberposts' => -1, 'suppress_filters' => true,
-            'meta_query' => [['key' => '_lpseo_lp_post_id', 'value' => (int) $page->ID, 'compare' => '=', 'type' => 'NUMERIC']],
-        ]);
-        echo '<section class="lpseo-post-group"><h2>' . esc_html($page->post_title) . ' <span class="lpseo-hint">(' . count($posts) . ' artikel)</span></h2>';
-        echo '<p><a class="button" href="' . esc_url(lpseo_topics_url($page->ID)) . '">Kelola topik & jadwalkan</a> <a class="button" href="' . esc_url(get_permalink($page->ID)) . '">Lihat LP</a></p>';
-        if (!$posts) { echo '<p class="lpseo-hint">Belum ada artikel support.</p>'; }
-        echo '<table class="widefat striped"><thead><tr><th>Judul</th><th>Status</th><th>Jadwal</th><th>Aksi</th></tr></thead><tbody>';
-        foreach ($posts as $post) {
-            $scheduled = get_post_meta($post->ID, '_lpseo_scheduled_for', true);
-            echo '<tr><td><strong>' . esc_html($post->post_title) . '</strong></td><td>' . esc_html($post->post_status) . '</td><td>' . esc_html(is_string($scheduled) ? $scheduled : '—') . '</td><td><a class="button" href="' . esc_url(get_edit_post_link($post->ID, 'raw')) . '">Edit</a></td></tr>';
-        }
-        echo '</tbody></table></section>';
+    if ($category !== '') {
+        $pages = array_values(array_filter($pages, static function ($p) use ($category) {
+            $b = get_post_meta($p->ID, '_lpseo_brief', true);
+            $b = is_array($b) ? $b : [];
+            $cat = $b['business_category'] ?? 'jasa';
+            if ($cat === '' && !empty($b['keyword'])) {
+                $cat = function_exists('lpseo_business_category') ? lpseo_business_category($b['keyword'], $b['type'] ?? 'service') : 'jasa';
+            }
+            return $cat === $category;
+        }));
     }
+    echo '<nav class="lpseo-settings-tabs" aria-label="LP">';
+    foreach ($pages as $page) {
+        echo '<a class="' . esc_attr($requested === (int) $page->ID ? 'active' : '') . '" href="' . esc_url(add_query_arg(['page' => 'lpseo-posts', 'lp_id' => $page->ID, 'kategori' => $category], admin_url('admin.php'))) . '">' . esc_html($page->post_title) . '</a>';
+    }
+    echo '</nav>';
+    if ($requested && !get_post($requested)) { $requested = $pages ? (int) $pages[0]->ID : 0; }
+    $page = get_post($requested);
+    if (!$page) { echo '<p>Belum ada LP.</p></div>'; return; }
+    $brief = get_post_meta($page->ID, '_lpseo_brief', true);
+    $brief = is_array($brief) ? $brief : [];
+    $cat_key = $brief['business_category'] ?? 'jasa';
+    $categories = function_exists('lpseo_business_categories') ? lpseo_business_categories() : [];
+    echo '<section class="lpseo-post-group"><h2>' . esc_html($page->post_title) . '</h2>';
+    echo '<p class="lpseo-hint">Kategori: ' . esc_html($categories[$cat_key]['label'] ?? ucfirst($cat_key)) . ' · ' . esc_html($brief['keyword'] ?? '') . '</p>';
+    echo '<p><a class="button button-primary" href="' . esc_url(lpseo_topics_url($page->ID)) . '">Dashboard support content</a> <a class="button" href="' . esc_url(get_permalink($page->ID)) . '">Lihat LP</a></p>';
+    $posts = get_posts([
+        'post_type' => 'post', 'post_status' => ['draft', 'pending', 'future', 'publish', 'private'],
+        'numberposts' => -1, 'suppress_filters' => true,
+        'meta_query' => [['key' => '_lpseo_lp_post_id', 'value' => (int) $page->ID, 'compare' => '=', 'type' => 'NUMERIC']],
+    ]);
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="lpseo-post-create"><input type="hidden" name="action" value="lpseo_post_action">';
+    wp_nonce_field('lpseo_post_action');
+    echo '<input type="hidden" name="lp_id" value="' . (int) $page->ID . '"><input type="hidden" name="post_op" value="create">';
+    submit_button('Buat artikel baru', 'secondary');
+    echo '</form>';
+    echo '<table class="widefat striped"><thead><tr><th>Judul</th><th>Status</th><th>Jadwal</th><th>Aksi</th></tr></thead><tbody>';
+    if (!$posts) { echo '<tr><td colspan="4">Belum ada artikel support.</td></tr>'; }
+    foreach ($posts as $post) {
+        $scheduled = get_post_meta($post->ID, '_lpseo_scheduled_for', true);
+        echo '<tr><td><strong>' . esc_html($post->post_title) . '</strong></td><td>' . esc_html($post->post_status) . '</td><td>' . esc_html(is_string($scheduled) ? $scheduled : '—') . '</td><td>';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="lpseo-post-actions"><input type="hidden" name="action" value="lpseo_post_action">';
+        wp_nonce_field('lpseo_post_action');
+        echo '<input type="hidden" name="lp_id" value="' . (int) $page->ID . '"><input type="hidden" name="post_id" value="' . (int) $post->ID . '">';
+        echo '<button class="button" name="post_op" value="draft">Draf</button> ';
+        echo '<button class="button" name="post_op" value="publish">Terbitkan</button> ';
+        echo '<input type="datetime-local" name="schedule_date" aria-label="Jadwal terbit"> <button class="button" name="post_op" value="schedule">Jadwalkan</button> ';
+        echo '<a class="button" href="' . esc_url(get_edit_post_link($post->ID, 'raw')) . '">Edit</a> ';
+        echo '<a class="button" href="' . esc_url(get_permalink($post->ID)) . '">Lihat</a> ';
+        echo '<button class="button link-delete" name="post_op" value="delete" onclick="return confirm(\'Hapus artikel ini?\')">Hapus</button>';
+        echo '</form></td></tr>';
+    }
+    echo '</tbody></table></section>';
     echo '</div>';
 }
 
@@ -1066,7 +1147,9 @@ add_action('admin_init', function () {
         $settings['inquiry_language'] = in_array($language, ['auto', 'id-ID', 'en-US'], true) ? $language : 'auto';
         $geo = $has('inquiry_geo_provider') ? sanitize_key($input['inquiry_geo_provider']) : ($settings['inquiry_geo_provider'] ?? 'auto');
         $settings['inquiry_geo_provider'] = in_array($geo, ['auto', 'cloudflare', 'ipapi', 'none'], true) ? $geo : 'auto';
-        foreach (['inquiry_enabled' => 1, 'inquiry_trust_cf' => 0, 'turnstile_enabled' => 0, 'schedule_enabled' => 0, 'antislop_enabled' => 1] as $key => $default) {
+        foreach (['inquiry_enabled' => 1, 'inquiry_trust_cf' => 0, 'turnstile_enabled' => 0, 'schedule_enabled' => 0,
+            'antislop_enabled' => 1, 'auto_topics_enabled' => 1, 'auto_intent_enabled' => 1,
+            'auto_content_enabled' => 1, 'auto_image_enabled' => 0] as $key => $default) {
             $settings[$key] = $bool($key, $default);
         }
         $new_secret = $text('turnstile_secret_key');
@@ -1169,13 +1252,18 @@ function lpseo_settings_page() {
         'router_url' => ['Base URL HTTPS 9Router (termasuk /v1 jika diperlukan)', 'url'],
         'router_model' => ['Model 9Router', 'text'], 'router_key' => ['API key 9Router', 'password'],
         'ai_timeout' => ['Batas waktu request AI (detik, 10–55)', 'text'],
+        'auto_topics_enabled' => ['Otomatis: generate topik support', ['1' => 'Aktif', '0' => 'Nonaktif']],
+        'auto_intent_enabled' => ['Otomatis: pemahaman target keyword', ['1' => 'Aktif', '0' => 'Nonaktif']],
+        'auto_content_enabled' => ['Otomatis: buat konten artikel', ['1' => 'Aktif', '0' => 'Nonaktif']],
+        'auto_image_enabled' => ['Otomatis: buat gambar artikel', ['1' => 'Aktif', '0' => 'Nonaktif']],
         'image_model' => ['Model gambar 9Router (mis. gemini/gemini-3-pro-image-preview)', 'text'],
         'image_size' => ['Ukuran gambar (mis. 1024x1024)', 'text'],
         'amazon_affiliate_tag' => ['Kode afiliasi Amazon (tag)', 'text'],
     ];
     $tab_map = [
         'umum' => ['theme', 'bg_color', 'text_color', 'accent_color', 'brand', 'brief', 'brands', 'default_price_cards', 'master_offers', 'antislop_enabled'],
-        'ai' => ['gemini_model', 'gemini_key', 'router_url', 'router_model', 'router_key', 'ai_timeout', 'image_model', 'image_size'],
+        'ai' => ['gemini_model', 'gemini_key', 'router_url', 'router_model', 'router_key', 'ai_timeout', 'image_model', 'image_size',
+            'auto_topics_enabled', 'auto_intent_enabled', 'auto_content_enabled', 'auto_image_enabled'],
         'keyword' => ['keyword_prompt', 'semantic_keywords', 'entities', 'schedule_enabled', 'posts_per_day'],
         'inquiry' => array_values(array_filter(array_keys($fields), static function ($key) {
             return strpos($key, 'inquiry_') === 0 || strpos($key, 'turnstile_') === 0;

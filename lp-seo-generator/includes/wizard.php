@@ -280,9 +280,11 @@ add_action('admin_post_lpseo_wizard_step1', function () {
     // The LP is published immediately with a clean permalink. Review is still
     // recorded as an approval so support content remains revision-locked.
     wp_update_post(wp_slash(['ID' => $post, 'post_status' => 'publish']));
-    if (!has_post_thumbnail($post)) {
+    $image_settings = lpseo_settings();
+    $auto_image = !array_key_exists('auto_image_enabled', $image_settings) || (int) $image_settings['auto_image_enabled'] === 1;
+    if ($auto_image && !has_post_thumbnail($post)) {
         $image = function_exists('lpseo_generate_image')
-            ? lpseo_generate_image($post, $brief, lpseo_settings()) : new WP_Error('image', 'unavailable');
+            ? lpseo_generate_image($post, $brief, $image_settings) : new WP_Error('image', 'unavailable');
         if (!is_wp_error($image) && $image) {
             set_post_thumbnail($post, (int) $image);
             $notice .= ' Gambar hero AI berhasil dibuat.';
@@ -334,12 +336,15 @@ add_action('admin_post_lpseo_wizard_step2', function () {
     if (function_exists('flush_rewrite_rules')) {
         flush_rewrite_rules(false);
     }
-    $topics = lpseo_generate_topics($post->ID, $brief, lpseo_settings());
+    $wizard_settings = lpseo_settings();
+    $auto_topics = !array_key_exists('auto_topics_enabled', $wizard_settings) || (int) $wizard_settings['auto_topics_enabled'] === 1;
+    $auto_content = !array_key_exists('auto_content_enabled', $wizard_settings) || (int) $wizard_settings['auto_content_enabled'] === 1;
+    $topics = $auto_topics ? lpseo_generate_topics($post->ID, $brief, $wizard_settings) : [];
     if (is_wp_error($topics)) {
         $topics = lpseo_support_topics($brief, $post->ID);
     }
     update_post_meta($post->ID, '_lpseo_topics', $topics);
-    if (!empty($topics)) {
+    if (!empty($topics) && $auto_content) {
         // Auto-generate article drafts right after topics (one AI call per request).
         set_transient('lpseo_wizard_lp_' . get_current_user_id(), (int) $post->ID, HOUR_IN_SECONDS);
         $auto = wp_nonce_url(add_query_arg([

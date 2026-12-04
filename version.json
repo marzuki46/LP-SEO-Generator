@@ -1,9 +1,9 @@
 {
-  "version": "0.7.2",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.2/lp-seo-generator-0.7.2.zip",
+  "version": "0.7.3",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.3/lp-seo-generator-0.7.3.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Menu Post Support ditambahkan: artikel dikelompokkan per LP dengan status dan jadwal terbit.</li><li>Batas waktu request AI diturunkan agar tidak kena 504 Gateway Timeout dan dapat diatur di Pengaturan.</li></ul>"
+  "changelog": "<ul><li>Otomasi topik, pemahaman keyword, konten, dan gambar kini bisa diaktifkan atau dinonaktifkan.</li><li>Halaman Post Support memiliki filter kategori/LP serta CRUD artikel lengkap.</li></ul>"
 }

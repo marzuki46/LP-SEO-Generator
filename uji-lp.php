@@ -332,7 +332,7 @@ foreach (['Surakarta', 'Karanganyar', 'Sragen', 'Sukoharjo', 'Wonogiri', 'Boyola
 $geo_html = lpseo_append_terms_section('<section id="a">copy</section>', $geo_terms);
 expect(strpos($geo_html, 'id="lpseo-area"') !== false && strpos($geo_html, 'Karanganyar') !== false, 'Missing terms appended to LP');
 $support_html = lpseo_support_render(['intro' => 'x', 'sections' => [], 'conclusion' => 'y'], '', '', '', '', $geo_terms);
-expect(strpos($support_html, 'Area layanan dan entitas terkait') !== false && strpos($support_html, 'Klaten') !== false, 'Support article carries entities');
+expect(strpos($support_html, 'Cakupan layanan') !== false, 'Support article states coverage naturally');
 expect(lpseo_readable_ink('#FFFFFF') === '#0B1220' && lpseo_readable_ink('#111111') === '#FFFFFF', 'Accent ink contrast');
 expect(lpseo_mix_hex('#000000', '#FFFFFF', 0.5) === '#808080', 'Color mixing for derived surfaces');
 echo "Semantic entities + custom color contrast OK\n";

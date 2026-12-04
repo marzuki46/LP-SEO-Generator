@@ -78,7 +78,11 @@ function lpseo_support_render(array $article, $brand_url, $brand, $lp_url = '', 
     if ($lp_keyword !== '' && $lp_url !== '') {
         $anchor = class_exists('LPSEO\\Support\\SupportService')
             ? \LPSEO\Support\SupportService::anchor($lp_keyword, $brand, $anchor_index) : $lp_keyword;
-        $html .= '<p>' . esc_html__('Lihat panduan lengkap: ', 'lp-seo-generator') .
+        $lead_ins = [
+            'Lihat panduan lengkap: ', 'Pelajari detail penawaran: ', 'Rincian layanan: ', 'Informasi lebih lanjut: ',
+        ];
+        $lead = $lead_ins[abs((int) $anchor_index) % count($lead_ins)];
+        $html .= '<p>' . esc_html__($lead, 'lp-seo-generator') .
             '<a href="' . esc_url($lp_url) . '">' . esc_html($anchor) . '</a>.</p>' . "\n";
     }
     // Support content is contextual to the LP. Never fall back to the root domain.
@@ -99,8 +103,12 @@ function lpseo_support_render(array $article, $brand_url, $brand, $lp_url = '', 
         isset($terms['semantic']) && is_array($terms['semantic']) ? $terms['semantic'] : []
     ), static function ($term) { return is_string($term) && trim($term) !== ''; }));
     if ($related) {
-        $html .= '<h2>' . esc_html('Area layanan dan entitas terkait') . '</h2><p>' .
-            esc_html(implode(', ', array_slice(array_values(array_unique($related)), 0, 20))) . '</p>' . "\n";
+        $areas = array_slice(array_values(array_unique($related)), 0, 6);
+        $html .= '<h2>' . esc_html('Cakupan layanan') . '</h2><p>' .
+            esc_html(sprintf(
+                'Panduan ini dipakai untuk kebutuhan di %s. Lingkup penawaran dan detail pemesanan tersedia pada halaman utama layanan.',
+                implode(', ', $areas)
+            )) . '</p>' . "\n";
     }
     $html .= '<!-- /wp:html -->';
     return $html;

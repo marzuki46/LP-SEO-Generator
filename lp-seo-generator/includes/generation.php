@@ -917,7 +917,10 @@ function lpseo_keyword_intel(array $brief, array $settings = []) {
         }
     }
 
-    $intent = function_exists('lpseo_keyword_intent') ? lpseo_keyword_intent($brief + compact('keyword', 'market', 'type', 'framework', 'language'), $settings) : [];
+    $auto_intent = !array_key_exists('auto_intent_enabled', $settings) || (int) $settings['auto_intent_enabled'] === 1;
+    $intent = ($auto_intent && function_exists('lpseo_keyword_intent'))
+        ? lpseo_keyword_intent($brief + compact('keyword', 'market', 'type', 'framework', 'language'), $settings)
+        : [];
     return [
         'keyword' => $keyword, 'market' => $market,
         'semantic' => $semantic, 'entity_list' => $entities,

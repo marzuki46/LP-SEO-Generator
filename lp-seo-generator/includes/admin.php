@@ -114,17 +114,26 @@ function lpseo_framework_blueprints() {
 add_action('admin_menu', function () {
     add_menu_page('LP SEO Generator', 'LP SEO Generator', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard', 'dashicons-layout');
     add_submenu_page('lpseo-dashboard', 'Dashboard', 'Dashboard', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard');
-    add_submenu_page('lpseo-dashboard', 'Framework LP', 'Framework LP', 'edit_pages', 'lpseo-frameworks', 'lpseo_frameworks_page');
-    add_submenu_page('lpseo-dashboard', 'Kategori Bisnis', 'Kategori Bisnis', 'edit_pages', 'lpseo-businesses', 'lpseo_businesses_page');
+
+    // Production: create and inspect landing pages.
+    add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat LP', 'edit_pages', 'lpseo-create', 'lpseo_wizard_page');
+    add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', 'Daftar LP', 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
+
+    // Content: support posts and topic planning.
     add_submenu_page('lpseo-dashboard', 'Post Support', 'Post Support', 'edit_pages', 'lpseo-posts', 'lpseo_posts_page');
-    // Keep the menu to three items. Workspace/Topik/Daftar are opened from a LP row.
-    add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', null, 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
+
+    // Master data and templates.
+    add_submenu_page('lpseo-dashboard', 'Kategori Bisnis', 'Kategori Bisnis', 'edit_pages', 'lpseo-businesses', 'lpseo_businesses_page');
+    add_submenu_page('lpseo-dashboard', 'Framework LP', 'Framework LP', 'edit_pages', 'lpseo-frameworks', 'lpseo_frameworks_page');
+
+    // Operations and configuration.
+    add_submenu_page('lpseo-dashboard', 'Inquiry masuk', 'Inquiry', 'edit_pages', 'lpseo-inquiry', 'lpseo_inquiry_list_page');
+    add_submenu_page('lpseo-dashboard', 'Pengaturan LP SEO', 'Pengaturan', 'manage_options', 'lpseo-settings', 'lpseo_settings_page');
+
+    // Contextual screens opened from LP rows; intentionally hidden from the menu.
     add_submenu_page('lpseo-dashboard', 'Workspace LP', null, 'edit_pages', 'lpseo-lp', 'lpseo_lp_dashboard_page');
     add_submenu_page('lpseo-dashboard', 'Topik LP', null, 'edit_pages', 'lpseo-topics', 'lpseo_topics_page');
-    add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat Landing Page', 'edit_pages', 'lpseo-create', 'lpseo_wizard_page');
-    add_submenu_page('lpseo-dashboard', 'Inquiry masuk', 'Inquiry', 'edit_pages', 'lpseo-inquiry', 'lpseo_inquiry_list_page');
     add_submenu_page('lpseo-dashboard', 'Detail Inquiry', null, 'edit_pages', 'lpseo-inquiry-detail', 'lpseo_inquiry_detail_page');
-    add_submenu_page('lpseo-dashboard', 'Pengaturan LP SEO', 'Pengaturan', 'manage_options', 'lpseo-settings', 'lpseo_settings_page');
 });
 
 add_action('admin_enqueue_scripts', function ($hook) {
@@ -153,9 +162,9 @@ add_action('admin_enqueue_scripts', function ($hook) {
     ]);
 });
 
-/** Hide helper pages that are opened from a LP row, not from the menu. */
+/** Keep hidden contextual screens out of the admin menu. */
 add_action('admin_head', function () {
-    echo '<style>#adminmenu a[href$="page=lpseo-pages"],#adminmenu a[href$="page=lpseo-lp"],#adminmenu a[href$="page=lpseo-topics"]{display:none!important}</style>';
+    echo '<style>#adminmenu a[href$="page=lpseo-lp"],#adminmenu a[href$="page=lpseo-topics"],#adminmenu a[href$="page=lpseo-inquiry-detail"]{display:none!important}</style>';
 });
 
 function lpseo_create_page() {

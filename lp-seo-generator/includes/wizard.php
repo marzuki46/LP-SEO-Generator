@@ -167,6 +167,13 @@ add_action('admin_post_lpseo_wizard_step1', function () {
     }
     $keyword_value = sanitize_text_field($_POST['keyword'] ?? '');
     $market_value = sanitize_text_field($_POST['market'] ?? '');
+    $master_key = isset($_POST['master_offer']) && is_string($_POST['master_offer']) ? sanitize_key($_POST['master_offer']) : '';
+    $master_offers = function_exists('lpseo_master_offers') ? lpseo_master_offers($wizard_settings) : [];
+    $master = $master_offers[$master_key] ?? [];
+    if (!empty($master['type'])) { $type = $master['type']; }
+    if ($keyword_value === '' && !empty($master['name'])) {
+        $keyword_value = 'jasa ' . $master['name'] . ($market_value !== '' ? ' di ' . $market_value : '');
+    }
     // The parent path is the service/category branch only. The market belongs
     // in the LP slug; a trailing market segment would nest LPs under LPs.
     $posted_parent = isset($_POST['parent_path']) && trim((string) $_POST['parent_path']) !== ''
@@ -204,13 +211,13 @@ add_action('admin_post_lpseo_wizard_step1', function () {
     $brief = [
         'keyword' => $keyword_value,
         'market' => $market_value,
-        'brand' => sanitize_text_field($_POST['brand'] ?? ''),
+        'brand' => sanitize_text_field($_POST['brand'] ?? '') ?: sanitize_text_field($master['brand'] ?? ''),
         'brand_profile' => sanitize_key($_POST['brand_profile'] ?? ''),
-        'offer' => sanitize_textarea_field($_POST['offer'] ?? '') ?: $keyword_value,
+        'offer' => sanitize_textarea_field($_POST['offer'] ?? '') ?: sanitize_textarea_field($master['brief'] ?? '') ?: $keyword_value,
         'local_area' => sanitize_text_field($_POST['local_area'] ?? ''),
         'local_business_type' => sanitize_text_field($_POST['local_business_type'] ?? ''),
         'local_case' => sanitize_textarea_field($_POST['local_case'] ?? ''),
-        'local_price' => sanitize_text_field($_POST['local_price'] ?? ''),
+        'local_price' => sanitize_text_field($_POST['local_price'] ?? '') ?: sanitize_text_field($master['price'] ?? ''),
         'local_contact' => sanitize_text_field($_POST['local_contact'] ?? ''),
         'type' => $type, 'framework' => $framework, 'language' => 'id-ID', 'provider' => $provider,
         'cta_source' => isset($_POST['whatsapp_number']) && trim((string) $_POST['whatsapp_number']) !== '' ? 'whatsapp' : 'url',
@@ -219,6 +226,8 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         'pricing_count' => isset($_POST['pricing_count']) ? sanitize_text_field($_POST['pricing_count']) : '0',
         'parent_path' => $parent_path,
         'slug' => $slug_value,
+        'master_offer' => $master_key,
+        'image_prompt' => sanitize_textarea_field($master['image_prompt'] ?? ''),
     ];
     // Always have keyword intelligence before outlining/writing copy, even if JS is unavailable.
     $intel = lpseo_keyword_intel([
@@ -437,12 +446,18 @@ function lpseo_wizard_page() {
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="lpseo-wizard-form">';
         echo '<input type="hidden" name="action" value="lpseo_wizard_step1">';
         wp_nonce_field(lpseo_wizard_nonce(1));
+        $master_offers = function_exists('lpseo_master_offers') ? lpseo_master_offers($settings) : [];
+        echo '<p class="lpseo-master-picker"><label><strong>1. Pilih master jasa/produk</strong> <select name="master_offer" id="lpseo-master-offer"><option value="">Pilih penawaran tersimpan atau isi manual</option>';
+        foreach ($master_offers as $master_key => $master_offer) {
+            echo '<option value="' . esc_attr($master_key) . '" data-name="' . esc_attr($master_offer['name']) . '" data-brand="' . esc_attr($master_offer['brand']) . '" data-price="' . esc_attr($master_offer['price']) . '" data-brief="' . esc_attr($master_offer['brief']) . '" data-image-prompt="' . esc_attr($master_offer['image_prompt']) . '" data-type="' . esc_attr($master_offer['type']) . '">' . esc_html($master_offer['name'] . ($master_offer['brand'] !== '' ? ' — ' . $master_offer['brand'] : '')) . '</option>';
+        }
+        echo '</select></label> <span class="lpseo-hint">Brand, brief, harga, jenis, dan prompt gambar akan terisi otomatis.</span></p>';
         echo '<p><label>Brand <select name="brand_profile">';
         foreach ($brands as $key => $label) {
             echo '<option value="' . esc_attr($key) . '">' . esc_html($label) . '</option>';
         }
         echo '</select></label></p>';
-        echo '<p><label>Keyword target <input type="text" name="keyword" class="regular-text" required placeholder="jasa pembuatan website di Solo"></label></p>';
+        echo '<p><label>Keyword target <input type="text" name="keyword" class="regular-text" placeholder="otomatis dari master + kota"></label></p>';
         // Keyword intelligence runs on first keyword entry and is reviewed before copy/design.
         echo '<details class="lpseo-outline-preview"><summary>1. Tinjau kerangka SEO sebelum membuat konten</summary>';
         echo '<p class="lpseo-hint lpseo-intel-hint">Alur generator: riset keyword → outline LP dan support → copywriting → desain LP. Field ini diisi otomatis dari keyword dan bisa Anda koreksi sebelum generate.</p>';
@@ -468,7 +483,7 @@ function lpseo_wizard_page() {
         echo '</select> <span class="lpseo-hint">Kerangka ini memengaruhi outline dan urutan copy LP.</span></label></p>';
         echo '<p><label>Nomor WhatsApp (opsional) <input type="text" name="whatsapp_number" class="regular-text" placeholder="08123456789"></label></p>';
         echo '<p><label>Ringkasan penawaran (opsional) <textarea name="offer" rows="3" class="large-text"></textarea></label></p>';
-        echo '<fieldset class="lpseo-local-facts"><legend>Data pembeda (wajib diisi agar setiap minisite unik)</legend>';
+        echo '<details class="lpseo-local-facts"><summary><strong>Data pembeda tambahan (opsional)</strong></summary><fieldset><p class="lpseo-hint">Master penawaran sudah mengisi data utama. Tambahkan fakta lokal hanya jika memang tersedia dan boleh dipublikasikan.</p>';
         echo '<p><button type="button" class="button" id="lpseo-wizard-suggest">✨ Isi data pembeda dengan AI</button> <span class="lpseo-suggest-status" role="status" aria-live="polite"></span></p>';
         foreach ([
             'local_area' => ['Area/kawasan layanan', 'text', 'Surakarta, Karanganyar, Sragen'],
@@ -480,7 +495,7 @@ function lpseo_wizard_page() {
             echo '<p><label>' . esc_html($cfg[0]) . ' <' . ($cfg[1] === 'textarea' ? 'textarea name="' . $key . '" rows="2" class="large-text" placeholder="' . esc_attr($cfg[2]) . '"></textarea>' :
                 'input type="text" name="' . $key . '" class="regular-text" placeholder="' . esc_attr($cfg[2]) . '">') . '</label></p>';
         }
-        echo '</fieldset>';
+        echo '</fieldset></details>';
         $default_price_cards = function_exists('lpseo_default_price_cards') ? lpseo_default_price_cards(lpseo_settings()) : [];
         $default_count = count($default_price_cards);
         echo '<p><label>Jumlah price card <select name="pricing_count"><option value="0"' . selected(0, $default_count ? $default_count : 0, false) . '>Tanpa kartu harga</option><option value="1"' . selected(1, $default_count, false) . '>1</option><option value="2"' . selected(2, $default_count, false) . '>2</option><option value="3"' . selected(3, $default_count, false) . '>3</option><option value="4"' . selected(4, $default_count, false) . '>4</option></select></label> <span class="lpseo-hint">Harga default diambil dari Pengaturan jika sudah diisi.</span></p>';
@@ -489,6 +504,7 @@ function lpseo_wizard_page() {
         echo '<p><label>Slug halaman <input type="text" name="slug" class="regular-text" placeholder="semarang"></label></p>';
         submit_button('Buat & lanjut ke generate LP', 'primary');
         echo '</form>';
+        echo '<script>(function(){var s=document.getElementById("lpseo-master-offer");if(!s)return;var f=function(n){return document.querySelector("[name=\""+n+"\"]");};s.addEventListener("change",function(){var o=s.options[s.selectedIndex],m=f("market"),k=f("keyword"),b=f("offer"),p=f("local_price"),i=f("image_prompt");if(!o||!o.value)return;if(k&&!k.value)k.value="jasa "+(o.dataset.name||"")+(m&&m.value?" di "+m.value:"");if(b&&!b.value)b.value=o.dataset.brief||"";if(p&&!p.value)p.value=o.dataset.price||"";if(i)i.value=o.dataset.imagePrompt||"";});var m=f("market");if(m)m.addEventListener("input",function(){var o=s.options[s.selectedIndex],k=f("keyword");if(o&&o.value&&k&&!k.dataset.edited)k.value="jasa "+(o.dataset.name||"")+(m.value?" di "+m.value:"");});var k=f("keyword");if(k)k.addEventListener("input",function(){k.dataset.edited="1";});})();</script>';
     } elseif ($step === 2) {
         $brief = get_post_meta($lp->ID, '_lpseo_brief', true);
         $brief = is_array($brief) ? $brief : [];

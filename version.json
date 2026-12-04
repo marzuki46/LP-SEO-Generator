@@ -1,9 +1,9 @@
 {
-  "version": "0.6.4",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.4/lp-seo-generator-0.6.4.zip",
+  "version": "0.6.5",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.5/lp-seo-generator-0.6.5.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Prompt Inspector memiliki tombol Salin prompt agar prompt siap ditempel ke provider AI.</li></ul>"
+  "changelog": "<ul><li>Master jasa/produk dapat dikonfigurasi sekali dengan brand, harga, prompt gambar, brief, dan jenis penawaran.</li><li>Wizard LP kini cukup memilih master, kota, dan framework; data tambahan bersifat opsional.</li></ul>"
 }

@@ -93,6 +93,26 @@ function lpseo_framework_options() {
     return $options;
 }
 
+/** Reusable offer catalog configured once in Settings and selected in the wizard. */
+function lpseo_master_offers(array $settings = []) {
+    $raw = isset($settings['master_offers']) && is_string($settings['master_offers']) ? trim($settings['master_offers']) : '';
+    if ($raw === '') { return []; }
+    $offers = [];
+    foreach (preg_split('/\R/u', $raw) ?: [] as $line) {
+        $parts = array_map('trim', explode('|', $line, 6));
+        [$name, $brand, $price, $image_prompt, $brief, $type] = array_pad($parts, 6, '');
+        if ($name === '') { continue; }
+        $slug = sanitize_key(sanitize_title($name));
+        if ($slug === '' || isset($offers[$slug])) { continue; }
+        $offers[$slug] = [
+            'name' => $name, 'brand' => $brand, 'price' => $price,
+            'image_prompt' => $image_prompt, 'brief' => $brief,
+            'type' => in_array($type, ['service', 'digital', 'physical', 'amazon'], true) ? $type : 'service',
+        ];
+    }
+    return $offers;
+}
+
 function lpseo_amazon_products($catalog) {
     $products = [];
     if (!is_string($catalog)) {

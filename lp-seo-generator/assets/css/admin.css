@@ -98,6 +98,8 @@
 .lpseo-steps li.done { background:#edf7ed; color:#0a5d0a; }
 .lpseo-wizard-form { display:grid; gap:.35rem; max-width:none; width:100%; background:#fff; border:1px solid #dcdcde; border-radius:8px; padding:1rem 1.25rem; }
 .lpseo-wizard-form label { display:grid; gap:.25rem; font-weight:600; }
+.lpseo-master-picker { padding: 1rem; background: #edf7ed; border: 1px solid #b6e2b6; border-radius: 6px; }
+.lpseo-master-picker select { min-width: 300px; }
 .lpseo-lp-tabs { display:flex; flex-wrap:wrap; gap:.25rem; border-bottom:1px solid #dcdcde; margin:1rem 0; }
 .lpseo-lp-tabs a { text-decoration:none; padding:.5rem .75rem; border-radius:4px 4px 0 0; color:#1f5a44; font-weight:600; }
 .lpseo-lp-tabs a.current { background:#1f5a44; color:#fff; }

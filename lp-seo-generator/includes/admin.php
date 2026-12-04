@@ -915,7 +915,7 @@ add_action('admin_init', function () {
             if ($has($key)) { $settings[$key] = sanitize_hex_color($input[$key]); }
         }
         foreach (['keyword_prompt', 'semantic_keywords', 'entities', 'brief', 'inquiry_fields',
-            'inquiry_success_text', 'inquiry_success_text_en', 'default_price_cards'] as $key) {
+            'inquiry_success_text', 'inquiry_success_text_en', 'default_price_cards', 'master_offers'] as $key) {
             $settings[$key] = $area($key);
         }
         foreach (['inquiry_title', 'inquiry_button_text', 'inquiry_intro',
@@ -1032,6 +1032,7 @@ function lpseo_settings_page() {
         'posts_per_day' => ['Jumlah post per hari', 'text'],
         'brand' => ['Brand utama (dipakai LP bila brand khusus kosong)', 'text'],
         'default_price_cards' => ['Paket & harga default (Nama | Harga | Deskripsi | Fitur)', 'textarea', 'Satu paket per baris; harga hanya jika benar-benar disepakati'],
+        'master_offers' => ['Master jasa/produk (Nama | Brand | Harga | Prompt gambar/icon | Brief | Jenis)', 'textarea', 'Satu penawaran per baris. Contoh: Pembuatan Website | Marzuki Studio | Mulai Rp ... | Website profesional untuk UMKM | Jasa website lokal | service'],
         'brief' => ['Brief brand global', 'textarea'], 'brands' => ['Brand tersimpan (satu nama per baris)', 'textarea'],
         'gemini_model' => ['Model Gemini', 'text'], 'gemini_key' => ['API key Gemini', 'password'],
         'router_url' => ['Base URL HTTPS 9Router (termasuk /v1 jika diperlukan)', 'url'],
@@ -1041,7 +1042,7 @@ function lpseo_settings_page() {
         'amazon_affiliate_tag' => ['Kode afiliasi Amazon (tag)', 'text'],
     ];
     $tab_map = [
-        'umum' => ['theme', 'bg_color', 'text_color', 'accent_color', 'brand', 'brief', 'brands', 'default_price_cards'],
+        'umum' => ['theme', 'bg_color', 'text_color', 'accent_color', 'brand', 'brief', 'brands', 'default_price_cards', 'master_offers'],
         'ai' => ['gemini_model', 'gemini_key', 'router_url', 'router_model', 'router_key', 'image_model', 'image_size'],
         'keyword' => ['keyword_prompt', 'semantic_keywords', 'entities', 'schedule_enabled', 'posts_per_day'],
         'inquiry' => array_values(array_filter(array_keys($fields), static function ($key) {

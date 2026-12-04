@@ -115,16 +115,16 @@ add_action('admin_menu', function () {
     add_menu_page('LP SEO Generator', 'LP SEO Generator', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard', 'dashicons-layout');
     add_submenu_page('lpseo-dashboard', 'Dashboard', 'Dashboard', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard');
 
-    // Production: create and inspect landing pages.
+    // Phase 1: setup first (business master data, then framework).
+    add_submenu_page('lpseo-dashboard', 'Kategori Bisnis', 'Kategori Bisnis', 'edit_pages', 'lpseo-businesses', 'lpseo_businesses_page');
+    add_submenu_page('lpseo-dashboard', 'Framework LP', 'Framework LP', 'edit_pages', 'lpseo-frameworks', 'lpseo_frameworks_page');
+
+    // Phase 2: create and inspect landing pages.
     add_submenu_page('lpseo-dashboard', 'Buat Landing Page', 'Buat LP', 'edit_pages', 'lpseo-create', 'lpseo_wizard_page');
     add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', 'Daftar LP', 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
 
-    // Content: support posts and topic planning.
+    // Phase 3: support content funnel.
     add_submenu_page('lpseo-dashboard', 'Post Support', 'Post Support', 'edit_pages', 'lpseo-posts', 'lpseo_posts_page');
-
-    // Master data and templates.
-    add_submenu_page('lpseo-dashboard', 'Kategori Bisnis', 'Kategori Bisnis', 'edit_pages', 'lpseo-businesses', 'lpseo_businesses_page');
-    add_submenu_page('lpseo-dashboard', 'Framework LP', 'Framework LP', 'edit_pages', 'lpseo-frameworks', 'lpseo_frameworks_page');
 
     // Operations and configuration.
     add_submenu_page('lpseo-dashboard', 'Inquiry masuk', 'Inquiry', 'edit_pages', 'lpseo-inquiry', 'lpseo_inquiry_list_page');

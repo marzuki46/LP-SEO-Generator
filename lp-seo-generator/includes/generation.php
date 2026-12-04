@@ -890,40 +890,13 @@ function lpseo_keyword_intel(array $brief, array $settings = []) {
         $support_lines[] = strtoupper($topic['funnel']) . ': ' . $topic['keyword'] . ' — ' . $topic['title'];
     }
 
-    // Optional AI refinement using the editable prompt from Settings. Any
-    // provider/error is non-blocking: the deterministic research above is final.
-    if (!empty($settings['keyword_prompt']) && function_exists('lpseo_ai_provider')) {
-        $config = lpseo_ai_provider($brief + ['type' => $type, 'language' => $language], $settings);
-        if (!is_wp_error($config)) {
-            $ai_prompt = trim((string) $settings['keyword_prompt']) .
-                "\n\nTARGET_KEYWORD=" . wp_json_encode($keyword) .
-                "\nMARKET=" . wp_json_encode($market) .
-                "\nLANGUAGE=" . wp_json_encode($language) .
-                "\nReturn only the requested JSON object.";
-            $answer = lpseo_ai_request($config, $ai_prompt);
-            if (!is_wp_error($answer)) {
-                $data = lpseo_decode_json_object($answer);
-                if (!is_wp_error($data) && is_array($data)) {
-                    if (!empty($data['semantic_keywords']) && is_array($data['semantic_keywords'])) {
-                        $ai_semantic = array_values(array_filter(array_map('trim', array_filter($data['semantic_keywords'], 'is_string')), static function ($v) { return $v !== ''; }));
-                        if ($ai_semantic) { $semantic = $ai_semantic; }
-                    }
-                    if (!empty($data['entities']) && is_array($data['entities'])) {
-                        $ai_entities = array_values(array_filter(array_map('trim', array_filter($data['entities'], 'is_string')), static function ($v) { return $v !== ''; }));
-                        if ($ai_entities) { $entities = $ai_entities; }
-                    }
-                    // AI-generated outline: one differentiated heading per LP
-                    // section, in the validated section-plan order. Any invalid
-                    // answer falls back to the deterministic label + keyword lines.
-                    $raw_outline = !empty($data['outline']) && is_array($data['outline']) ? array_values($data['outline']) : [];
-                    $ai_headings = [];
-                    foreach ($raw_outline as $heading) {
-                        if (is_string($heading) && trim($heading) !== '') { $ai_headings[] = trim($heading); }
-                    }
-                    if (count($ai_headings) === count($plan)) { $outline = $ai_headings; }
-                }
-            }
-        }
+    // Keyword intelligence base parsing (market, intent, categories) remains deterministic, but entities/outlines require AI.
+    // If no AI provider is configured, return empty entities and outlines.
+    $has_ai = !empty($settings['keyword_prompt']) && function_exists('lpseo_ai_provider') && !is_wp_error(lpseo_ai_provider($brief + ['type' => $type, 'language' => $language], $settings));
+    if ($has_ai && $data_from_ai) {
+        $outline = $ai_headings;
+        $semantic = $ai_semantic;
+        $entities = $ai_entities;
     }
 
     $auto_intent = !array_key_exists('auto_intent_enabled', $settings) || (int) $settings['auto_intent_enabled'] === 1;

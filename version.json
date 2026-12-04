@@ -1,9 +1,9 @@
 {
-  "version": "0.7.13",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.13/lp-seo-generator-0.7.13.zip",
+  "version": "0.7.14",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.14/lp-seo-generator-0.7.14.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Memperbaiki handler klik tombol riset AI dan memastikan error handling menampilkan pesan asli dari AJAX.</li></ul>"
+  "changelog": "<ul><li>Mengosongkan entitas & outline otomatis saat mengetik keyword, sehingga murni diisi on-demand via tombol Generate riset AI.</li></ul>"
 }

@@ -1,9 +1,9 @@
 {
-  "version": "0.7.1",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.1/lp-seo-generator-0.7.1.zip",
+  "version": "0.7.2",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.2/lp-seo-generator-0.7.2.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Tab kategori bisnis kini memakai gaya tab yang sama dengan halaman Pengaturan.</li><li>Marker patch CSS yang tersisa dibersihkan.</li></ul>"
+  "changelog": "<ul><li>Menu Post Support ditambahkan: artikel dikelompokkan per LP dengan status dan jadwal terbit.</li><li>Batas waktu request AI diturunkan agar tidak kena 504 Gateway Timeout dan dapat diatur di Pengaturan.</li></ul>"
 }

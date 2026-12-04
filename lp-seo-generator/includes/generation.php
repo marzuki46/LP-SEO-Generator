@@ -288,12 +288,16 @@ function lpseo_ai_request_payload(array $config, $prompt) {
  */
 function lpseo_ai_request(array $config, $prompt) {
     $request = lpseo_ai_request_payload($config, $prompt);
+    // Keep the HTTP call below the reverse-proxy gateway timeout (often 60s).
+    // If the provider needs longer, the caller falls back to a local draft.
+    $settings = function_exists('lpseo_settings') ? lpseo_settings() : [];
+    $configured_timeout = isset($settings['ai_timeout']) ? (int) $settings['ai_timeout'] : 45;
+    if ($configured_timeout < 10) { $configured_timeout = 10; }
+    if ($configured_timeout > 55) { $configured_timeout = 55; }
     $response = wp_safe_remote_post($request['url'], [
         'headers' => $request['headers'],
         'body' => wp_json_encode($request['body']),
-        // Long-form JSON streams can take minutes; 45s caused
-        // http_request_failed while the PHP limit had already been raised.
-        'timeout' => $config['provider'] === 'router' ? 180 : 120,
+        'timeout' => $configured_timeout,
         'redirection' => 0,
         'limit_response_size' => 4 * 1024 * 1024,
     ]);

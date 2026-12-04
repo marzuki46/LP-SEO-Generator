@@ -1,9 +1,9 @@
 {
-  "version": "0.6.3",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.3/lp-seo-generator-0.6.3.zip",
+  "version": "0.6.4",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.4/lp-seo-generator-0.6.4.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Prompt Inspector kini mengambil brand sistem, cakupan wilayah terverifikasi, dan paket harga default.</li><li>Ditambahkan aturan penempatan keyword, anti-keyword-stuffing, serta pewarisan harga ke wizard.</li></ul>"
+  "changelog": "<ul><li>Prompt Inspector memiliki tombol Salin prompt agar prompt siap ditempel ke provider AI.</li></ul>"
 }

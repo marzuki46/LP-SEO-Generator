@@ -115,6 +115,7 @@ add_action('admin_menu', function () {
     add_menu_page('LP SEO Generator', 'LP SEO Generator', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard', 'dashicons-layout');
     add_submenu_page('lpseo-dashboard', 'Dashboard', 'Dashboard', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard');
     add_submenu_page('lpseo-dashboard', 'Framework LP', 'Framework LP', 'edit_pages', 'lpseo-frameworks', 'lpseo_frameworks_page');
+    add_submenu_page('lpseo-dashboard', 'Kategori Bisnis', 'Kategori Bisnis', 'edit_pages', 'lpseo-businesses', 'lpseo_businesses_page');
     // Keep the menu to three items. Workspace/Topik/Daftar are opened from a LP row.
     add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', null, 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
     add_submenu_page('lpseo-dashboard', 'Workspace LP', null, 'edit_pages', 'lpseo-lp', 'lpseo_lp_dashboard_page');
@@ -427,6 +428,48 @@ function lpseo_frameworks_page() {
     echo '<details class="lpseo-prompt-inspector" open><summary><strong>Prompt Inspector — contoh: Jasa Pembuatan Website di Solo</strong></summary><p class="lpseo-hint">Ini adalah prompt instruksi yang dikirim ke provider AI. API key tidak ditampilkan. Nilai BRIEF_JSON menunjukkan konteks yang ikut dikirim.</p><button type="button" class="button" id="lpseo-copy-prompt">Salin prompt</button> <span class="lpseo-hint" id="lpseo-copy-prompt-status" role="status" aria-live="polite"></span><textarea id="lpseo-prompt-preview" readonly rows="24" aria-label="Prompt yang dikirim ke AI">' . esc_textarea($preview_prompt) . '</textarea></details>';
     echo '<div class="lpseo-framework-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create&framework=' . rawurlencode($key))) . '">Mulai pipeline dengan framework ini</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-dashboard')) . '">Kembali ke Dashboard</a></div></div>';
     echo '<script>(function(){var s=document.getElementById("lpseo-framework-select");if(s){s.addEventListener("change",function(){window.location.href="' . esc_url(admin_url('admin.php?page=lpseo-frameworks')) . '&framework="+encodeURIComponent(s.value);});}var b=document.getElementById("lpseo-copy-prompt"),t=document.getElementById("lpseo-prompt-preview"),m=document.getElementById("lpseo-copy-prompt-status");if(b&&t){b.addEventListener("click",function(){t.select();if(navigator.clipboard){navigator.clipboard.writeText(t.value);}else{document.execCommand("copy");}if(m){m.textContent="Prompt disalin.";}});}})();</script>';
+}
+
+/** Dedicated business-category catalog, separate from framework and settings. */
+function lpseo_businesses_page() {
+    if (!current_user_can('edit_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    $categories = function_exists('lpseo_business_categories') ? lpseo_business_categories() : [];
+    $settings = lpseo_settings();
+    $offers = function_exists('lpseo_master_offers') ? lpseo_master_offers($settings) : [];
+    $active = isset($_GET['kategori']) && is_scalar($_GET['kategori']) ? sanitize_key((string) $_GET['kategori']) : '';
+    if ($active !== '' && !isset($categories[$active])) { $active = ''; }
+    echo '<div class="wrap lpseo-admin lpseo-business-page"><h1>Kategori Bisnis</h1>';
+    echo '<p class="lpseo-admin-intro">Pilih kategori bisnis untuk melihat penawaran, contoh keyword, dan cara AI memahami niat pencari. Setiap kategori bisa langsung dipakai membuat LP.</p>';
+    echo '<nav class="lpseo-business-tabs" aria-label="Kategori bisnis">';
+    foreach ($categories as $key => $category) {
+        $url = add_query_arg(['page' => 'lpseo-businesses', 'kategori' => $key], admin_url('admin.php'));
+        echo '<a class="' . esc_attr($active === $key ? 'current' : '') . '" href="' . esc_url($url) . '">' . esc_html($category['label']) . '</a>';
+    }
+    echo '</nav>';
+    if ($active === '') {
+        echo '<section class="lpseo-business-grid">';
+        foreach ($categories as $key => $category) {
+            $count = count(array_filter($offers, static function ($offer) use ($key) { return ($offer['category'] ?? '') === $key; }));
+            echo '<article><h2>' . esc_html($category['label']) . '</h2><p>' . esc_html($category['intent']) . '</p><p class="lpseo-hint">' . $count . ' penawaran tersimpan.</p><a class="button" href="' . esc_url(add_query_arg(['page' => 'lpseo-businesses', 'kategori' => $key], admin_url('admin.php'))) . '">Lihat kategori</a></article>';
+        }
+        echo '</section>';
+    } else {
+        $category = $categories[$active];
+        echo '<h2>' . esc_html($category['label']) . '</h2><p>' . esc_html($category['intent']) . '</p>';
+        $filtered = array_filter($offers, static function ($offer) use ($active) { return ($offer['category'] ?? '') === $active; });
+        echo '<table class="widefat striped"><thead><tr><th>Penawaran</th><th>Brand</th><th>Harga</th><th>Brief</th><th>Aksi</th></tr></thead><tbody>';
+        if (!$filtered) {
+            echo '<tr><td colspan="5">Belum ada penawaran untuk kategori ini. Tambahkan di Pengaturan → Umum → Master jasa/produk.</td></tr>';
+        }
+        foreach ($filtered as $offer) {
+            echo '<tr><td><strong>' . esc_html($offer['name']) . '</strong></td><td>' . esc_html($offer['brand']) . '</td><td>' . esc_html($offer['price']) . '</td><td>' . esc_html($offer['brief']) . '</td><td><a class="button button-primary" href="' . esc_url(add_query_arg(['page' => 'lpseo-create', 'framework' => 'aida', 'master' => $offer['name']], admin_url('admin.php'))) . '">Buat LP</a></td></tr>';
+        }
+        echo '</tbody></table>';
+        echo '<p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-businesses')) . '">Semua kategori</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-settings&tab=umum')) . '">Kelola master penawaran</a></p>';
+    }
+    echo '</div>';
 }
 
 function lpseo_list_pages() {

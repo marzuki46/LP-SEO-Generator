@@ -1,9 +1,9 @@
 {
-  "version": "0.6.6",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.6/lp-seo-generator-0.6.6.zip",
+  "version": "0.6.7",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.7/lp-seo-generator-0.6.7.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Sebelum copy dibuat, AI kini menganalisis niat keyword: apa yang wajib ada dan apa yang diinginkan pengguna, lalu menyimpannya ke brief.</li><li>Ditambahkan kategori bisnis dan panel analisis intent yang terlihat di wizard LP.</li></ul>"
+  "changelog": "<ul><li>Menu Kategori Bisnis ditambahkan dengan daftar penawaran per kategori dan tombol langsung membuat LP.</li></ul>"
 }

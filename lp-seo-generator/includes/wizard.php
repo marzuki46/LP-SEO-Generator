@@ -457,6 +457,15 @@ function lpseo_wizard_page() {
             echo '<option value="' . esc_attr($master_key) . '" data-name="' . esc_attr($master_offer['name']) . '" data-category="' . esc_attr($master_offer['category']) . '" data-brand="' . esc_attr($master_offer['brand']) . '" data-price="' . esc_attr($master_offer['price']) . '" data-brief="' . esc_attr($master_offer['brief']) . '" data-image-prompt="' . esc_attr($master_offer['image_prompt']) . '" data-type="' . esc_attr($master_offer['type']) . '">' . esc_html($label) . '</option>';
         }
         echo '</select></label> <span class="lpseo-hint">Brand, kategori bisnis, brief, harga, jenis, dan prompt gambar akan terisi otomatis.</span></p>';
+        $preset_master = isset($_GET['master']) && is_scalar($_GET['master']) ? sanitize_text_field((string) $_GET['master']) : '';
+        if ($preset_master !== '') {
+            foreach ($master_offers as $preset_key => $preset_offer) {
+                if (strcasecmp($preset_offer['name'], $preset_master) === 0) {
+                    echo '<script>(function(){var s=document.getElementById("lpseo-master-offer");if(s){s.value=' . wp_json_encode($preset_key) . ';s.dispatchEvent(new Event("change",{bubbles:true}));}})();</script>';
+                    break;
+                }
+            }
+        }
         echo '<p><label>Brand <select name="brand_profile">';
         foreach ($brands as $key => $label) {
             echo '<option value="' . esc_attr($key) . '">' . esc_html($label) . '</option>';

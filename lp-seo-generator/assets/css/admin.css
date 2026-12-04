@@ -103,6 +103,12 @@
 +.lpseo-intent-analysis { margin: 1rem 0; padding: 1rem 1.25rem; background: #fff; border: 1px solid #b6e2b6; border-left: 4px solid #1f5a44; border-radius: 6px; }
 +.lpseo-intent-analysis h2 { margin-top: 0; font-size: 1.15rem; }
 +.lpseo-intent-analysis ul { margin: .25rem 0 .75rem 1.25rem; color: #50575e; }
++.lpseo-business-tabs { display: flex; flex-wrap: wrap; gap: .35rem; border-bottom: 1px solid #dcdcde; margin-bottom: 1rem; padding-bottom: .5rem; }
++.lpseo-business-tabs a { text-decoration: none; padding: .4rem .7rem; border-radius: 4px; color: #1f5a44; font-weight: 600; }
++.lpseo-business-tabs a.current { background: #1f5a44; color: #fff; }
++.lpseo-business-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
++.lpseo-business-grid article { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1.1rem; }
++.lpseo-business-grid h2 { margin-top: 0; font-size: 1.1rem; }
 .lpseo-lp-tabs { display:flex; flex-wrap:wrap; gap:.25rem; border-bottom:1px solid #dcdcde; margin:1rem 0; }
 .lpseo-lp-tabs a { text-decoration:none; padding:.5rem .75rem; border-radius:4px 4px 0 0; color:#1f5a44; font-weight:600; }
 .lpseo-lp-tabs a.current { background:#1f5a44; color:#fff; }

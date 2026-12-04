@@ -910,8 +910,15 @@ function lpseo_keyword_intel(array $brief, array $settings = []) {
                     if (!empty($data['entities']) && is_array($data['entities'])) {
                         $entities = array_values(array_unique(array_merge($entities, array_filter($data['entities'], 'is_string'))));
                     }
-                    // Outlines stay deterministic: their order must match the
-                    // validated section keys, otherwise AI copy fails schema.
+                    // AI-generated outline: one differentiated heading per LP
+                    // section, in the validated section-plan order. Any invalid
+                    // answer falls back to the deterministic label + keyword lines.
+                    $raw_outline = !empty($data['outline']) && is_array($data['outline']) ? array_values($data['outline']) : [];
+                    $ai_headings = [];
+                    foreach ($raw_outline as $heading) {
+                        if (is_string($heading) && trim($heading) !== '') { $ai_headings[] = trim($heading); }
+                    }
+                    if (count($ai_headings) === count($plan)) { $outline = $ai_headings; }
                 }
             }
         }
@@ -1362,10 +1369,14 @@ function lpseo_ai_dashboard_fallback(array $stats) {
 function lpseo_build_page_prompt(array $context, array $plan) {
     $settings = function_exists('lpseo_settings') ? lpseo_settings() : [];
     $use_antislop = !array_key_exists('antislop_enabled', $settings) || (int) $settings['antislop_enabled'] === 1;
+    $outline_lines = [];
+    if (!empty($context['lp_outline']) && is_array($context['lp_outline'])) { $outline_lines = $context['lp_outline']; }
+    elseif (isset($context['lp_outline']) && is_string($context['lp_outline'])) { $outline_lines = lpseo_parse_terms($context['lp_outline']); }
+    $outline_hint = $outline_lines ? ' Use the supplied lp_outline headings in order as the section headings and write each section to fulfill its promise: ' . implode(' | ', $outline_lines) . '.' : '';
     return 'Write a CONVERSION LANDING PAGE — never a blog article — from the supplied brief. ' .
         'Return only a JSON object; every requested section key maps to {heading, paragraphs[], bullets[], items[]}. ' .
         'For the faq section, items must be 6-8 objects {title: question, description: answer}. ' .
-        'Follow lp_outline order exactly; support_outline is only the SILO plan and must NOT be written here. ' .
+        'Follow lp_outline order exactly; support_outline is only the SILO plan and must NOT be written here.' . $outline_hint . ' ' .
         'Use only transactional semantic_keywords appropriate to offer_type (service/product/digital/Amazon), plus price/package intent and market. ' .
         'NEVER use informational support_keywords (cara memilih, biaya, checklist, terbaik) here. ' .
         'Treat keyword_intent as the source of truth for what the searcher requires and wants. Cover every required_element naturally in the copy. ' .
@@ -1394,6 +1405,7 @@ function lpseo_page_prompt_preview($keyword, $market, $framework = 'aida', $type
     $brand = $brand !== '' ? $brand : 'Brand belum diatur di Pengaturan LP SEO';
     $region = function_exists('lpseo_region_areas') ? lpseo_region_areas($brief['market']) : ['items' => []];
     $price_cards = function_exists('lpseo_default_price_cards') ? lpseo_default_price_cards($settings) : [];
+    $intel = function_exists('lpseo_keyword_intel') ? lpseo_keyword_intel($brief, []) : [];
     $context = [
         'schema_version' => 1, 'brand' => $brand, 'target_keyword' => $brief['keyword'],
         'market' => $brief['market'], 'offer_type' => $type, 'offer_facts' => 'Masukkan fakta penawaran yang terverifikasi.',
@@ -1402,7 +1414,7 @@ function lpseo_page_prompt_preview($keyword, $market, $framework = 'aida', $type
         'keyword_intent' => function_exists('lpseo_keyword_intent') ? lpseo_keyword_intent($brief, $settings) : [],
         'semantic_keywords' => $terms['semantic'] ?? [],
         'support_keywords' => [], 'entities' => $terms['entities'] ?? [], 'local_facts' => ['regional_coverage' => $region],
-        'lp_outline' => array_keys($plan), 'support_outline' => [], 'date' => wp_date('Y-m-d'),
+        'lp_outline' => lpseo_parse_terms((string) ($intel['lp_outline'] ?? '')) ?: array_keys($plan), 'support_outline' => [], 'date' => wp_date('Y-m-d'),
     ];
     return lpseo_build_page_prompt($context, $plan);
 }

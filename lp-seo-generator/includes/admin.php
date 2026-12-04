@@ -1386,9 +1386,9 @@ function lpseo_settings_page() {
         $keyword_prompt_default = "You are the keyword strategist for a local SEO landing page. From TARGET_KEYWORD and MARKET, produce:\n" .
             "1) semantic_keywords: 8-12 buyer-intent variants (cara memilih, biaya, checklist, untuk UMKM, terbaik) without duplicates;\n" .
             "2) entities: brand, city and nearby areas, service category;\n" .
-            "LP and support outlines are generated locally from the validated section plan; do not return them.\n" .
-            "Return JSON: {\"semantic_keywords\":[],\"entities\":[]}.\n" .
-            "Never invent prices, testimonials, certifications or addresses. Use the LP language.";
+            "3) outline: one differentiated buyer-intent heading per LP section in the validated section order, keyword-aware and tied to the offer facts;\n" .
+            "Return JSON: {\"semantic_keywords\":[],\"entities\":[],\"outline\":[]}.\n" .
+            "Headings must vary per keyword and offer; never reuse one skeleton for every keyword. Never invent prices, testimonials, certifications or addresses. Use the LP language.";
         $inquiry_defaults = [
             'keyword_prompt' => $keyword_prompt_default,
             'inquiry_enabled' => '1', 'inquiry_language' => 'auto',

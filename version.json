@@ -5,5 +5,5 @@
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  \"changelog\": \"<ul><li>Memperbaiki handler klik tombol riset AI dan memastikan error handling menampilkan pesan asli dari AJAX.</li></ul>\"
+  "changelog": "<ul><li>Memperbaiki handler klik tombol riset AI dan memastikan error handling menampilkan pesan asli dari AJAX.</li></ul>"
 }

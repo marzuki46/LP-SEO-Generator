@@ -113,6 +113,18 @@
 +.lpseo-post-actions { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
 +.lpseo-post-actions input[type="datetime-local"] { min-width: 190px; }
 +.lpseo-post-create { margin: .5rem 0; }
++.lpseo-command-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
++.lpseo-next-list, .lpseo-status-list { list-style: none; margin: 0; padding: 0; }
++.lpseo-next-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .65rem 0; border-bottom: 1px solid #f0f0f1; }
++.lpseo-next-list span { flex: 1 1 180px; color: #50575e; font-size: 12px; }
++.lpseo-status-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid #f0f0f1; }
++.lpseo-status-list strong { color: #1f5a44; }
++.lpseo-pipeline-small { grid-template-columns: 1fr; gap: .5rem; }
++.lpseo-pipeline-small li { min-height: 0; display: grid; grid-template-columns: 1fr auto; border-top-width: 3px; }
++.lpseo-pipeline-small li strong { grid-column: 1/-1; }
++.lpseo-pipeline-small li a { text-decoration: none; color: #1f5a44; font-weight: 600; }
++.lpseo-dashboard-maintenance { margin-top: 1rem; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: .75rem 1rem; }
++.lpseo-dashboard-maintenance summary { cursor: pointer; }
 .lpseo-lp-tabs { display:flex; flex-wrap:wrap; gap:.25rem; border-bottom:1px solid #dcdcde; margin:1rem 0; }
 .lpseo-lp-tabs a { text-decoration:none; padding:.5rem .75rem; border-radius:4px 4px 0 0; color:#1f5a44; font-weight:600; }
 .lpseo-lp-tabs a.current { background:#1f5a44; color:#fff; }

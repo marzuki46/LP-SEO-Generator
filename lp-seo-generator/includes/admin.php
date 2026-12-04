@@ -223,33 +223,65 @@ function lpseo_managed_pages() {
 
 function lpseo_dashboard() {
     $pages = lpseo_managed_pages();
-    $published = count(array_filter($pages, static function ($page) {
-        return $page->post_status === 'publish';
-    }));
-    $eligible = count(array_filter($pages, static function ($page) {
-        return lpseo_can_generate_support($page->ID);
-    }));
+    $published = count(array_filter($pages, static function ($page) { return $page->post_status === 'publish'; }));
+    $drafts = count(array_filter($pages, static function ($page) { return $page->post_status === 'draft'; }));
+    $eligible = count(array_filter($pages, static function ($page) { return lpseo_can_generate_support($page->ID); }));
     $total = count($pages);
-    echo '<div class="wrap lpseo-admin"><h1>' . esc_html('Dashboard LP SEO Generator') . '</h1>';
-    echo '<p class="lpseo-admin-intro">' . esc_html('Kelola minisite jasa, produk digital, produk fisik, dan afiliasi Amazon—dari brief, AI draft, review versi, SEO, hingga kesiapan CSP.') . '</p>';
-    if (function_exists('lpseo_frameworks')) {
-        echo '<section class="lpseo-dashboard-card"><h2>' . esc_html('Framework LP tersedia') . '</h2><p>' . esc_html('Pilih kerangka copy saat membuat LP. Kerangka menentukan sudut pesan dan urutan section; HTML tetap dirender oleh template aman plugin.') . '</p><div class="lpseo-framework-grid">';
-        foreach (lpseo_frameworks() as $framework) {
-            echo '<article><strong>' . esc_html($framework['label']) . '</strong><span>' . esc_html($framework['description']) . '</span></article>';
-        }
-        echo '</div><p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-frameworks')) . '">' . esc_html('Lihat pipeline & preview') . '</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-settings')) . '">' . esc_html('Atur default framework') . '</a> <a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">' . esc_html('Buat LP dengan framework') . '</a></p></section>';
+    $support_counts = ['draft' => 0, 'future' => 0, 'publish' => 0];
+    foreach (get_posts([
+        'post_type' => 'post', 'post_status' => ['draft', 'future', 'publish'],
+        'numberposts' => -1, 'fields' => 'ids', 'suppress_filters' => true,
+        'meta_query' => [['key' => '_lpseo_lp_post_id', 'compare' => 'EXISTS']],
+    ]) as $support_id) {
+        $status = get_post_status((int) $support_id);
+        if (isset($support_counts[$status])) { $support_counts[$status]++; }
     }
-    echo '<p class="lpseo-hint">' . esc_html('Cara pakai: Buat Landing Page → isi data/brief → Simpan → klik Generate LP pada Daftar LP atau panel editor. AI yang menulis seluruh copy LP; Anda cukup memeriksa, menyetujui, dan menerbitkan.') . '</p>';
-    echo '<p class="lpseo-admin-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) .
-        '">' . esc_html('Buat Landing Page') . '</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-pages')) .
-        '">' . esc_html('Lihat daftar LP') . '</a></p>';
+    $settings = lpseo_settings();
+    $has_ai = function_exists('lpseo_ai_provider') && !is_wp_error(lpseo_ai_provider([], $settings));
+    $auto_on = static function ($key) use ($settings) {
+        return !array_key_exists($key, $settings) || (int) $settings[$key] === 1;
+    };
+    echo '<div class="wrap lpseo-admin lpseo-command"><h1>Dashboard LP SEO Generator</h1>';
+    echo '<p class="lpseo-admin-intro">Ringkasan produksi, tindakan yang menunggu, dan akses cepat ke setiap modul.</p>';
     echo '<div class="lpseo-stat-grid">';
     lpseo_stat_card(esc_html('Total LP'), $total);
-    lpseo_stat_card(esc_html('Sudah terbit'), $published);
-    lpseo_stat_card(esc_html('Disetujui & terkunci CSP'), $eligible);
+    lpseo_stat_card(esc_html('LP terbit'), $published);
+    lpseo_stat_card(esc_html('LP draft'), $drafts);
+    lpseo_stat_card(esc_html('Siap support'), $eligible);
+    lpseo_stat_card(esc_html('Artikel draft'), $support_counts['draft']);
+    lpseo_stat_card(esc_html('Artikel terjadwal'), $support_counts['future']);
     echo '</div>';
-    echo '<p class="lpseo-hint">' . esc_html('Halaman duplikat (Jasa/Website/surakarta-689 dll.) dibersihkan otomatis setelah update. Tombol di bawah bisa dipakai kapan saja; LP asli dan induknya tetap dipertahankan, lalu URL-nya diperbaiki.') . '</p>';
+    echo '<div class="lpseo-command-grid">';
+    echo '<section class="lpseo-dashboard-card"><h2>Lanjut kerja</h2><ul class="lpseo-next-list">';
+    echo '<li><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">Buat LP baru</a><span>Mulai dari master jasa, kota, dan framework.</span></li>';
+    echo '<li><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-pages')) . '">Daftar LP</a><span>Edit, generate, approve, dan perbaiki URL.</span></li>';
+    echo '<li><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-posts')) . '">Post Support</a><span>Kelola artikel per LP dan jadwal terbit.</span></li>';
+    echo '<li><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-inquiry')) . '">Inquiry</a><span>Tindak lanjut pesan masuk dari LP.</span></li>';
+    echo '</ul></section>';
+    echo '<section class="lpseo-dashboard-card"><h2>Pipeline workbench</h2><ol class="lpseo-pipeline lpseo-pipeline-small">';
+    $pipe = [
+        ['Kategori Bisnis', 'lpseo-businesses', 'Atur jasa/produk, brand, WA, harga, dan brief.'],
+        ['Framework LP', 'lpseo-frameworks', 'Lihat model copy, prompt, dan pipeline sebelum menulis.'],
+        ['Buat LP', 'lpseo-create', 'Master + kota + framework menghasilkan brief dan outline.'],
+        ['Post Support', 'lpseo-posts', 'Artikel turunan, internal link, dan jadwal terbit.'],
+        ['Pengaturan', 'lpseo-settings', 'AI, automasi, anti-slop, dan opsi tampilan.'],
+    ];
+    foreach ($pipe as $step) {
+        echo '<li><strong>' . esc_html($step[0]) . '</strong><span>' . esc_html($step[2]) . '</span><a href="' . esc_url(admin_url('admin.php?page=' . $step[1])) . '">Buka</a></li>';
+    }
+    echo '</ol></section>';
+    echo '<section class="lpseo-dashboard-card"><h2>Status sistem</h2><ul class="lpseo-status-list">';
+    echo '<li><span>Provider AI</span><strong>' . ($has_ai ? 'Siap' : 'Belum dikonfigurasi') . '</strong></li>';
+    echo '<li><span>Generate topik otomatis</span><strong>' . ($auto_on('auto_topics_enabled') ? 'Aktif' : 'Nonaktif') . '</strong></li>';
+    echo '<li><span>Pemahaman keyword otomatis</span><strong>' . ($auto_on('auto_intent_enabled') ? 'Aktif' : 'Nonaktif') . '</strong></li>';
+    echo '<li><span>Konten otomatis</span><strong>' . ($auto_on('auto_content_enabled') ? 'Aktif' : 'Nonaktif') . '</strong></li>';
+    echo '<li><span>Gambar otomatis</span><strong>' . ($auto_on('auto_image_enabled') ? 'Aktif' : 'Nonaktif') . '</strong></li>';
+    echo '<li><span>Anti-slop</span><strong>' . ($auto_on('antislop_enabled') ? 'Aktif' : 'Nonaktif') . '</strong></li>';
+    echo '</ul><p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-settings')) . '">Periksa pengaturan</a></p></section>';
+    echo '</div>';
+    echo '<details class="lpseo-dashboard-maintenance"><summary>Pemeliharaan data</summary>';
     lpseo_cleanup_form();
+    echo '</details>';
     $notice_key = 'lpseo_cleanup_notice_' . get_current_user_id();
     $notice = get_transient($notice_key);
     if (is_string($notice)) {

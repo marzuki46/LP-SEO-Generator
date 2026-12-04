@@ -11,6 +11,26 @@
 .lpseo-framework-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .75rem; margin: 1rem 0; }
 .lpseo-framework-grid article { display: flex; flex-direction: column; gap: .35rem; padding: .85rem; border: 1px solid #e2e4e7; border-radius: 6px; background: #f6f7f7; }
 .lpseo-framework-grid span { color: #50575e; font-size: 12px; line-height: 1.5; }
+.lpseo-framework-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.lpseo-framework-toolbar select { min-width: 280px; }
+.lpseo-framework-goal { font-size: 1.05rem; max-width: 75ch; }
+.lpseo-pipeline { display: grid; grid-template-columns: repeat(6, minmax(130px, 1fr)); gap: .5rem; list-style: none; padding: 0; margin: 1.5rem 0; counter-reset: pipeline; }
+.lpseo-pipeline li { counter-increment: pipeline; position: relative; display: flex; flex-direction: column; gap: .45rem; min-height: 100px; padding: .85rem; background: #fff; border: 1px solid #dcdcde; border-top: 4px solid #1f5a44; border-radius: 6px; }
+.lpseo-pipeline li::before { content: counter(pipeline, decimal-leading-zero); color: #1f5a44; font-size: 12px; font-weight: 700; }
+.lpseo-pipeline span { color: #50575e; font-size: 12px; line-height: 1.45; }
+.lpseo-framework-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+.lpseo-framework-panel { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1.25rem; }
+.lpseo-framework-panel h2 { margin-top: 0; }
+.lpseo-stage-list { display: grid; gap: .6rem; }
+.lpseo-stage-list details { border: 1px solid #e2e4e7; border-radius: 6px; padding: .75rem 1rem; }
+.lpseo-stage-list summary { cursor: pointer; display: flex; align-items: center; gap: .6rem; }
+.lpseo-stage-list details p { margin: .75rem 0 .1rem 2.2rem; color: #50575e; line-height: 1.5; }
+.lpseo-stage-number { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #edf7ed; color: #1f5a44; font-weight: 700; }
+.lpseo-output-preview { display: grid; gap: .6rem; }
+.lpseo-output-preview article { display: grid; gap: .25rem; padding: .75rem; border-left: 4px solid #1f5a44; background: #f6f7f7; }
+.lpseo-output-preview small { color: #1f5a44; font-weight: 700; font-size: 10px; letter-spacing: .08em; }
+.lpseo-output-preview span { color: #50575e; font-size: 12px; }
+.lpseo-framework-actions { margin-top: 1rem; }
 
 .lpseo-filters { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: .85rem; margin: 1rem 0; }
 .lpseo-filters label { display: flex; flex-direction: column; gap: .25rem; font-weight: 600; }
@@ -48,6 +68,10 @@
     .lpseo-filters { flex-direction: column; align-items: stretch; }
     .lpseo-admin-actions { flex-direction: column; }
     .lpseo-admin-actions .button { text-align: center; }
+    .lpseo-pipeline { grid-template-columns: 1fr 1fr; }
+    .lpseo-framework-columns { grid-template-columns: 1fr; }
+    .lpseo-framework-toolbar { align-items: stretch; flex-direction: column; }
+    .lpseo-framework-toolbar select { min-width: 0; }
 }
 .lpseo-suggest { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.75rem 0; }.lpseo-suggest-status { color:#50575e; font-size:12px; }
 .lpseo-topics-page .lpseo-topic-add { display:flex; flex-wrap:wrap; gap:.75rem 1rem; align-items:end; background:#fff; border:1px solid #dcdcde; border-radius:8px; padding:1rem; margin:.75rem 0; }

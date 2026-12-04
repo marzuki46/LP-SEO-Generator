@@ -453,8 +453,10 @@ function lpseo_wizard_page() {
         echo '<p><label>Kota <input type="text" name="market" class="regular-text" required placeholder="Solo"></label></p>';
         echo '<p><label>Jenis <select name="type"><option value="service">Jasa</option><option value="digital">Produk digital</option><option value="physical">Produk fisik</option><option value="amazon">Amazon</option></select></label></p>';
         echo '<p><label>Framework konten <select name="framework">';
-        $selected_framework = (string) (lpseo_settings()['default_framework'] ?? 'aida');
-        foreach ((function_exists('lpseo_framework_options') ? lpseo_framework_options() : ['aida' => 'AIDA']) as $framework_key => $framework_label) {
+        $selected_framework = isset($_GET['framework']) && is_scalar($_GET['framework']) ? sanitize_key((string) $_GET['framework']) : (string) (lpseo_settings()['default_framework'] ?? 'aida');
+        $framework_options = function_exists('lpseo_framework_options') ? lpseo_framework_options() : ['aida' => 'AIDA'];
+        if (!isset($framework_options[$selected_framework])) { $selected_framework = 'aida'; }
+        foreach ($framework_options as $framework_key => $framework_label) {
             echo '<option value="' . esc_attr($framework_key) . '"' . selected($framework_key, $selected_framework, false) . '>' . esc_html($framework_label) . '</option>';
         }
         echo '</select> <span class="lpseo-hint">Kerangka ini memengaruhi outline dan urutan copy LP.</span></label></p>';

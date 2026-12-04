@@ -65,6 +65,48 @@ function lpseo_allowed_url_schemes() {
     return ['https', 'http', 'mailto', 'tel'];
 }
 
+/** Human-readable framework blueprints for the visual pipeline and preview. */
+function lpseo_framework_blueprints() {
+    return [
+        'aida' => ['goal' => 'Mengarahkan perhatian sampai tindakan', 'stages' => [
+            ['name' => 'Attention', 'output' => 'Headline, subheadline, dan hero CTA yang langsung menjelaskan nilai utama.'],
+            ['name' => 'Interest', 'output' => 'Masalah, konteks, dan layanan yang membuat pengunjung terus membaca.'],
+            ['name' => 'Desire', 'output' => 'Manfaat, bukti, paket, FAQ, dan alasan memilih.'],
+            ['name' => 'Action', 'output' => 'CTA inquiry atau tombol penawaran yang jelas dan berulang secara wajar.'],
+        ], 'sample' => ['Hero', 'Masalah & kebutuhan', 'Manfaat utama', 'Paket / penawaran', 'FAQ', 'CTA akhir']],
+        'pas' => ['goal' => 'Mengangkat masalah tanpa klaim berlebihan lalu menawarkan solusi', 'stages' => [
+            ['name' => 'Problem', 'output' => 'Situasi dan hambatan yang relevan dengan target market.'],
+            ['name' => 'Agitate', 'output' => 'Dampak praktis jika masalah dibiarkan, tanpa menakut-nakuti.'],
+            ['name' => 'Solution', 'output' => 'Layanan, produk, proses, dan langkah berikutnya.'],
+        ], 'sample' => ['Hero', 'Masalah target market', 'Dampak yang perlu dihindari', 'Solusi & proses', 'FAQ', 'CTA']],
+        'fab' => ['goal' => 'Mengubah fitur terverifikasi menjadi manfaat yang mudah dipahami', 'stages' => [
+            ['name' => 'Feature', 'output' => 'Fitur atau spesifikasi yang benar-benar tersedia.'],
+            ['name' => 'Advantage', 'output' => 'Keunggulan praktis dibanding cara alternatif.'],
+            ['name' => 'Benefit', 'output' => 'Dampak positif bagi kebutuhan pembeli atau pengguna.'],
+        ], 'sample' => ['Hero produk', 'Fitur utama', 'Keunggulan', 'Manfaat untuk pengguna', 'Paket', 'FAQ & CTA']],
+        'local_authority' => ['goal' => 'Membangun otoritas jasa lokal melalui konteks wilayah dan bukti', 'stages' => [
+            ['name' => 'Positioning lokal', 'output' => 'Keyword utama, pasar, area layanan, dan jenis bisnis yang dilayani.'],
+            ['name' => 'Authority', 'output' => 'Proses kerja, fakta lokal, portofolio yang diizinkan, dan kriteria memilih.'],
+            ['name' => 'Conversion', 'output' => 'Paket, FAQ, form inquiry, serta cakupan kecamatan atau wilayah.'],
+        ], 'sample' => ['Hero lokal', 'Layanan', 'Masalah bisnis lokal', 'Proses & bukti', 'Cakupan wilayah', 'FAQ & inquiry']],
+        'lead_gen' => ['goal' => 'Memaksimalkan inquiry dengan pesan singkat dan CTA pada momen tepat', 'stages' => [
+            ['name' => 'Attract', 'output' => 'Headline yang menyaring target market dan menjelaskan hasil yang dicari.'],
+            ['name' => 'Qualify', 'output' => 'Masalah, kriteria, dan informasi yang membantu pengunjung menilai kecocokan.'],
+            ['name' => 'Capture', 'output' => 'CTA dan form inquiry dengan field seperlunya.'],
+        ], 'sample' => ['Hero + CTA', 'Masalah utama', 'Solusi singkat', 'Kriteria kecocokan', 'Form inquiry', 'FAQ']],
+        'product_showcase' => ['goal' => 'Menampilkan produk fisik atau digital secara lengkap sebelum pembelian', 'stages' => [
+            ['name' => 'Product promise', 'output' => 'Janji produk, siapa yang cocok, dan konteks pemakaian.'],
+            ['name' => 'Proof of fit', 'output' => 'Fitur, benefit, spesifikasi, kompatibilitas, dan cara penggunaan.'],
+            ['name' => 'Purchase decision', 'output' => 'Paket, harga yang tersedia, FAQ, dan CTA pembelian atau inquiry.'],
+        ], 'sample' => ['Hero produk', 'Untuk siapa', 'Fitur & benefit', 'Cara penggunaan', 'Paket / harga', 'FAQ & CTA']],
+        'silo_hub' => ['goal' => 'Menjadikan LP sebagai pusat layanan dan navigasi artikel support', 'stages' => [
+            ['name' => 'Hub offer', 'output' => 'Penawaran utama dan intent keyword yang menjadi pusat silo.'],
+            ['name' => 'Topic cluster', 'output' => 'Topik TOFU, MOFU, dan BOFU yang mengarah kembali ke LP.'],
+            ['name' => 'Internal linking', 'output' => 'Kartu Blog, contextual links, CTA, dan struktur URL di bawah LP.'],
+        ], 'sample' => ['Hero', 'Penawaran utama', 'Panduan pilihan', 'Artikel TOFU / MOFU / BOFU', 'FAQ', 'CTA']],
+    ];
+}
+
 /* --------------------------------------------------------------------------
  * Menu
  * ------------------------------------------------------------------------ */
@@ -72,6 +114,7 @@ function lpseo_allowed_url_schemes() {
 add_action('admin_menu', function () {
     add_menu_page('LP SEO Generator', 'LP SEO Generator', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard', 'dashicons-layout');
     add_submenu_page('lpseo-dashboard', 'Dashboard', 'Dashboard', 'edit_pages', 'lpseo-dashboard', 'lpseo_dashboard');
+    add_submenu_page('lpseo-dashboard', 'Framework LP', 'Framework LP', 'edit_pages', 'lpseo-frameworks', 'lpseo_frameworks_page');
     // Keep the menu to three items. Workspace/Topik/Daftar are opened from a LP row.
     add_submenu_page('lpseo-dashboard', 'Daftar Landing Page', null, 'edit_pages', 'lpseo-pages', 'lpseo_list_pages');
     add_submenu_page('lpseo-dashboard', 'Workspace LP', null, 'edit_pages', 'lpseo-lp', 'lpseo_lp_dashboard_page');
@@ -183,7 +226,7 @@ function lpseo_dashboard() {
         foreach (lpseo_frameworks() as $framework) {
             echo '<article><strong>' . esc_html($framework['label']) . '</strong><span>' . esc_html($framework['description']) . '</span></article>';
         }
-        echo '</div><p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-settings')) . '">' . esc_html('Atur default framework') . '</a> <a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">' . esc_html('Buat LP dengan framework') . '</a></p></section>';
+        echo '</div><p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-frameworks')) . '">' . esc_html('Lihat pipeline & preview') . '</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-settings')) . '">' . esc_html('Atur default framework') . '</a> <a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">' . esc_html('Buat LP dengan framework') . '</a></p></section>';
     }
     echo '<p class="lpseo-hint">' . esc_html('Cara pakai: Buat Landing Page → isi data/brief → Simpan → klik Generate LP pada Daftar LP atau panel editor. AI yang menulis seluruh copy LP; Anda cukup memeriksa, menyetujui, dan menerbitkan.') . '</p>';
     echo '<p class="lpseo-admin-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) .
@@ -344,6 +387,43 @@ add_action('admin_post_lpseo_cleanup_parents', function () {
 
 function lpseo_stat_card($label, $value) {
     echo '<div class="lpseo-stat-card"><span class="lpseo-stat-value">' . (int) $value . '</span><span class="lpseo-stat-label">' . $label . '</span></div>';
+}
+
+/** Visual framework library: inspect the pipeline before using it. */
+function lpseo_frameworks_page() {
+    if (!current_user_can('edit_pages')) {
+        wp_die(esc_html('Akses ditolak.'), '', ['response' => 403]);
+    }
+    $blueprints = lpseo_framework_blueprints();
+    $key = isset($_GET['framework']) && is_scalar($_GET['framework']) ? sanitize_key((string) $_GET['framework']) : 'local_authority';
+    if (!isset($blueprints[$key])) { $key = 'local_authority'; }
+    $selected = $blueprints[$key];
+    $options = function_exists('lpseo_framework_options') ? lpseo_framework_options() : [];
+    echo '<div class="wrap lpseo-admin lpseo-framework-page"><h1>Framework LP</h1>';
+    echo '<p class="lpseo-admin-intro">Pilih model LP, pantau pipeline-nya, lalu lihat detail output sebelum framework dipakai untuk membuat halaman.</p>';
+    echo '<div class="lpseo-framework-toolbar"><label for="lpseo-framework-select"><strong>Model framework</strong></label><select id="lpseo-framework-select">';
+    foreach ($options as $option_key => $label) {
+        echo '<option value="' . esc_attr($option_key) . '"' . selected($option_key, $key, false) . '>' . esc_html($label) . '</option>';
+    }
+    echo '</select><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create&framework=' . rawurlencode($key))) . '">Gunakan framework ini</a></div>';
+    echo '<h2>' . esc_html($options[$key] ?? $key) . '</h2><p class="lpseo-framework-goal"><strong>Tujuan:</strong> ' . esc_html($selected['goal']) . '</p>';
+    echo '<ol class="lpseo-pipeline" aria-label="Pipeline pembuatan LP">';
+    $pipeline = ['Brief & intent' => 'Input keyword, pasar, kategori, fakta, dan tujuan LP.', 'Outline' => 'Rencana section dan heading sebelum penulisan copy.', 'SEO context' => 'Semantic keyword, entitas, wilayah, FAQ, dan internal link.', 'Copywriting' => 'Isi setiap section mengikuti framework dan fakta terverifikasi.', 'Render & schema' => 'Template aman membentuk HTML responsif, CTA, dan schema.', 'Review & publish' => 'Preview, revisi, approve, lalu buat support content.'];
+    foreach ($pipeline as $stage => $description) {
+        echo '<li><strong>' . esc_html($stage) . '</strong><span>' . esc_html($description) . '</span></li>';
+    }
+    echo '</ol>';
+    echo '<div class="lpseo-framework-columns"><section class="lpseo-framework-panel"><h2>Detail kerangka</h2><div class="lpseo-stage-list">';
+    foreach ($selected['stages'] as $index => $stage) {
+        echo '<details' . ($index === 0 ? ' open' : '') . '><summary><span class="lpseo-stage-number">' . (int) ($index + 1) . '</span><strong>' . esc_html($stage['name']) . '</strong></summary><p>' . esc_html($stage['output']) . '</p></details>';
+    }
+    echo '</div></section><section class="lpseo-framework-panel"><h2>Contoh hasil section</h2><p class="lpseo-hint">Ini adalah bentuk output yang akan dipantau. Isi akhirnya mengikuti keyword, market, dan fakta yang Anda masukkan.</p><div class="lpseo-output-preview">';
+    foreach ($selected['sample'] as $index => $section) {
+        echo '<article><small>SECTION ' . esc_html(str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT)) . '</small><strong>' . esc_html($section) . '</strong><span>' . esc_html($index === 0 ? 'Headline + supporting copy + CTA' : 'Heading, paragraf, bullet, atau card sesuai data brief') . '</span></article>';
+    }
+    echo '</div></section></div>';
+    echo '<div class="lpseo-framework-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create&framework=' . rawurlencode($key))) . '">Mulai pipeline dengan framework ini</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-dashboard')) . '">Kembali ke Dashboard</a></div></div>';
+    echo '<script>(function(){var s=document.getElementById("lpseo-framework-select");if(s){s.addEventListener("change",function(){window.location.href="' . esc_url(admin_url('admin.php?page=lpseo-frameworks')) . '&framework="+encodeURIComponent(s.value);});}})();</script>';
 }
 
 function lpseo_list_pages() {

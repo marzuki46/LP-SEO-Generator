@@ -422,6 +422,9 @@ function lpseo_frameworks_page() {
         echo '<article><small>SECTION ' . esc_html(str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT)) . '</small><strong>' . esc_html($section) . '</strong><span>' . esc_html($index === 0 ? 'Headline + supporting copy + CTA' : 'Heading, paragraf, bullet, atau card sesuai data brief') . '</span></article>';
     }
     echo '</div></section></div>';
+    $preview_prompt = function_exists('lpseo_page_prompt_preview')
+        ? lpseo_page_prompt_preview('Jasa Pembuatan Website di Solo', 'Solo', $key, 'service') : 'Prompt belum tersedia.';
+    echo '<details class="lpseo-prompt-inspector" open><summary><strong>Prompt Inspector — contoh: Jasa Pembuatan Website di Solo</strong></summary><p class="lpseo-hint">Ini adalah prompt instruksi yang dikirim ke provider AI. API key tidak ditampilkan. Nilai BRIEF_JSON menunjukkan konteks yang ikut dikirim.</p><textarea readonly rows="24" aria-label="Prompt yang dikirim ke AI">' . esc_textarea($preview_prompt) . '</textarea></details>';
     echo '<div class="lpseo-framework-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create&framework=' . rawurlencode($key))) . '">Mulai pipeline dengan framework ini</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-dashboard')) . '">Kembali ke Dashboard</a></div></div>';
     echo '<script>(function(){var s=document.getElementById("lpseo-framework-select");if(s){s.addEventListener("change",function(){window.location.href="' . esc_url(admin_url('admin.php?page=lpseo-frameworks')) . '&framework="+encodeURIComponent(s.value);});}})();</script>';
 }

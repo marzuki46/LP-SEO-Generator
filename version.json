@@ -1,9 +1,9 @@
 {
-  "version": "0.6.1",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.1/lp-seo-generator-0.6.1.zip",
+  "version": "0.6.2",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.2/lp-seo-generator-0.6.2.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Framework LP kini memiliki halaman pipeline visual dengan detail tahapan dan preview susunan output.</li><li>Setiap framework dapat langsung dipakai untuk membuka wizard dengan pilihan yang sudah aktif.</li></ul>"
+  "changelog": "<ul><li>Framework detail kini menampilkan Prompt Inspector dengan prompt dan BRIEF_JSON contoh yang dikirim ke AI.</li><li>Prompt generator dipusatkan pada builder yang sama agar preview tetap sinkron dengan runtime.</li></ul>"
 }

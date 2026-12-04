@@ -1132,18 +1132,7 @@ function lpseo_generate_page(array $brief, array $settings) {
         'support_outline' => lpseo_parse_terms($brief['support_outline'] ?? '') ?: ($intel['support_outline'] ?? ''),
         'date' => wp_date('Y-m-d'),
     ];
-    $prompt = 'Write a CONVERSION LANDING PAGE — never a blog article — from the supplied brief. ' .
-        'Return only a JSON object; every requested section key maps to {heading, paragraphs[], bullets[], items[]}. ' .
-        'For the faq section, items must be 6-8 objects {title: question, description: answer}. ' .
-        'Follow lp_outline order exactly; support_outline is only the SILO plan and must NOT be written here. ' .
-        'Use only transactional semantic_keywords appropriate to offer_type (service/product/digital/Amazon), plus price/package intent and market. ' .
-        'NEVER use informational support_keywords (cara memilih, biaya, checklist, terbaik) here. ' .
-        'Use local_facts in the area/proof/pricing/contact sections so this city page is distinct. ' .
-        'Use semantic_keywords and entities naturally in relevant headings, paragraphs, bullets and FAQ; do not dump keywords or hide them. ' .
-        'Rules: paragraphs max ' . \LPSEO\Generation\QualityGate::MAX_PARAGRAPH_WORDS . ' words; no filler sentences; ' .
-        'total ' . LPSEO_MIN_WORDS . '-700 words (target ' . LPSEO_TARGET_WORDS . '); benefit-led headings; scannable bullets/cards. ' .
-        'Never invent prices, testimonials, certifications, addresses, contact details or results. ' .
-        'If price_cards are supplied, follow them exactly. Plain text only. BRIEF_JSON=' . wp_json_encode($context);
+    $prompt = lpseo_build_page_prompt($context, $plan);
 
     $answer = lpseo_ai_request($config, $prompt);
     if (is_wp_error($answer)) {
@@ -1170,6 +1159,41 @@ function lpseo_generate_page(array $brief, array $settings) {
     $html = lpseo_append_terms_section($html, $term_sets);
     $GLOBALS['lpseo_last_generation_source'] = 'ai';
     return "<!-- wp:html -->\n" . lpseo_local_intro($brief) . $html . '<!-- /wp:html -->';
+}
+
+/** Build the exact page-generation instruction used by the configured provider. */
+function lpseo_build_page_prompt(array $context, array $plan) {
+    return 'Write a CONVERSION LANDING PAGE — never a blog article — from the supplied brief. ' .
+        'Return only a JSON object; every requested section key maps to {heading, paragraphs[], bullets[], items[]}. ' .
+        'For the faq section, items must be 6-8 objects {title: question, description: answer}. ' .
+        'Follow lp_outline order exactly; support_outline is only the SILO plan and must NOT be written here. ' .
+        'Use only transactional semantic_keywords appropriate to offer_type (service/product/digital/Amazon), plus price/package intent and market. ' .
+        'NEVER use informational support_keywords (cara memilih, biaya, checklist, terbaik) here. ' .
+        'Use local_facts in the area/proof/pricing/contact sections so this city page is distinct. ' .
+        'Use semantic_keywords and entities naturally in relevant headings, paragraphs, bullets and FAQ; do not dump keywords or hide them. ' .
+        'Rules: paragraphs max ' . \LPSEO\Generation\QualityGate::MAX_PARAGRAPH_WORDS . ' words; no filler sentences; ' .
+        'total ' . LPSEO_MIN_WORDS . '-700 words (target ' . LPSEO_TARGET_WORDS . '); benefit-led headings; scannable bullets/cards. ' .
+        'Never invent prices, testimonials, certifications, addresses, contact details or results. ' .
+        'If price_cards are supplied, follow them exactly. Plain text only. BRIEF_JSON=' . wp_json_encode($context);
+}
+
+/** Prompt Inspector data: same instruction, with a safe sample brief and no API call. */
+function lpseo_page_prompt_preview($keyword, $market, $framework = 'aida', $type = 'service') {
+    $frameworks = function_exists('lpseo_frameworks') ? lpseo_frameworks() : ['aida' => []];
+    if (!isset($frameworks[$framework])) { $framework = 'aida'; }
+    if (!in_array($type, ['service', 'digital', 'physical', 'amazon'], true)) { $type = 'service'; }
+    $brief = ['keyword' => trim((string) $keyword), 'market' => trim((string) $market), 'type' => $type, 'framework' => $framework];
+    $plan = lpseo_section_plan($brief);
+    $terms = function_exists('lpseo_term_sets') ? lpseo_term_sets($brief, []) : ['semantic' => [], 'entities' => []];
+    $context = [
+        'schema_version' => 1, 'brand' => 'Nama brand Anda', 'target_keyword' => $brief['keyword'],
+        'market' => $brief['market'], 'offer_type' => $type, 'offer_facts' => 'Masukkan fakta penawaran yang terverifikasi.',
+        'language' => 'id-ID', 'framework' => $framework, 'section_instructions' => $plan,
+        'category_facts' => [], 'price_cards' => [], 'semantic_keywords' => $terms['semantic'] ?? [],
+        'support_keywords' => [], 'entities' => $terms['entities'] ?? [], 'local_facts' => [],
+        'lp_outline' => array_keys($plan), 'support_outline' => [], 'date' => wp_date('Y-m-d'),
+    ];
+    return lpseo_build_page_prompt($context, $plan);
 }
 
 /* --------------------------------------------------------------------------

@@ -31,6 +31,9 @@
 .lpseo-output-preview small { color: #1f5a44; font-weight: 700; font-size: 10px; letter-spacing: .08em; }
 .lpseo-output-preview span { color: #50575e; font-size: 12px; }
 .lpseo-framework-actions { margin-top: 1rem; }
+.lpseo-prompt-inspector { margin-top: 1rem; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1rem 1.25rem; }
+.lpseo-prompt-inspector summary { cursor: pointer; font-size: 1.05rem; }
+.lpseo-prompt-inspector textarea { width: 100%; margin-top: .75rem; min-height: 420px; font-family: Consolas, Monaco, monospace; font-size: 12px; line-height: 1.5; background: #1e293b; color: #e2e8f0; border-radius: 6px; padding: 1rem; }
 
 .lpseo-filters { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: .85rem; margin: 1rem 0; }
 .lpseo-filters label { display: flex; flex-direction: column; gap: .25rem; font-weight: 600; }

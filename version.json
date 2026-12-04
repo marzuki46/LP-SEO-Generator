@@ -1,9 +1,9 @@
 {
-  "version": "0.7.10",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.10/lp-seo-generator-0.7.10.zip",
+  "version": "0.7.11",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.11/lp-seo-generator-0.7.11.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Outline LP kini dihasilkan oleh AI melalui prompt keyword strategist (dengan fallback lokal aman).</li><li>Builder prompt sekarang memakai heading outline hasil riset AI dan Prompt Inspector menampilkan outline riil.</li></ul>"
+  "changelog": "<ul><li>Outline LP kini dihasilkan oleh AI melalui prompt keyword strategist (dengan fallback lokal aman).</li><li>Builder prompt sekarang memakai heading outline hasil riset AI dan Prompt Inspector menampilkan outline riil.</li><li>Entitas dan semantic keyword dari AI kini menggantikan hasil lokal ketika AI mengembalikan data valid.</li></ul>"
 }

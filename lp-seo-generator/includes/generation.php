@@ -905,10 +905,12 @@ function lpseo_keyword_intel(array $brief, array $settings = []) {
                 $data = lpseo_decode_json_object($answer);
                 if (!is_wp_error($data) && is_array($data)) {
                     if (!empty($data['semantic_keywords']) && is_array($data['semantic_keywords'])) {
-                        $semantic = array_values(array_unique(array_merge($semantic, array_filter($data['semantic_keywords'], 'is_string'))));
+                        $ai_semantic = array_values(array_filter(array_map('trim', array_filter($data['semantic_keywords'], 'is_string')), static function ($v) { return $v !== ''; }));
+                        if ($ai_semantic) { $semantic = $ai_semantic; }
                     }
                     if (!empty($data['entities']) && is_array($data['entities'])) {
-                        $entities = array_values(array_unique(array_merge($entities, array_filter($data['entities'], 'is_string'))));
+                        $ai_entities = array_values(array_filter(array_map('trim', array_filter($data['entities'], 'is_string')), static function ($v) { return $v !== ''; }));
+                        if ($ai_entities) { $entities = $ai_entities; }
                     }
                     // AI-generated outline: one differentiated heading per LP
                     // section, in the validated section-plan order. Any invalid

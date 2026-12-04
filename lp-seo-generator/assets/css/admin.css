@@ -7,6 +7,10 @@
 .lpseo-stat-card { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1.25rem; display: flex; flex-direction: column; gap: .25rem; }
 .lpseo-stat-value { font-size: 2rem; font-weight: 700; line-height: 1; }
 .lpseo-stat-label { color: #50575e; }
+.lpseo-dashboard-card { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 1.25rem; margin: 1rem 0; }
+.lpseo-framework-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .75rem; margin: 1rem 0; }
+.lpseo-framework-grid article { display: flex; flex-direction: column; gap: .35rem; padding: .85rem; border: 1px solid #e2e4e7; border-radius: 6px; background: #f6f7f7; }
+.lpseo-framework-grid span { color: #50575e; font-size: 12px; line-height: 1.5; }
 
 .lpseo-filters { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end; background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: .85rem; margin: 1rem 0; }
 .lpseo-filters label { display: flex; flex-direction: column; gap: .25rem; font-weight: 600; }

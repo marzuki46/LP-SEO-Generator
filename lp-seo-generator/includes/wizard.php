@@ -198,6 +198,9 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         lpseo_wizard_redirect(1, 0, 'Gagal membuat halaman.');
     }
 
+    $framework_options = function_exists('lpseo_framework_options') ? lpseo_framework_options() : ['aida' => 'AIDA'];
+    $framework = isset($_POST['framework']) && is_string($_POST['framework']) ? sanitize_key($_POST['framework']) : (string) ($wizard_settings['default_framework'] ?? 'aida');
+    if (!isset($framework_options[$framework])) { $framework = 'aida'; }
     $brief = [
         'keyword' => $keyword_value,
         'market' => $market_value,
@@ -209,7 +212,7 @@ add_action('admin_post_lpseo_wizard_step1', function () {
         'local_case' => sanitize_textarea_field($_POST['local_case'] ?? ''),
         'local_price' => sanitize_text_field($_POST['local_price'] ?? ''),
         'local_contact' => sanitize_text_field($_POST['local_contact'] ?? ''),
-        'type' => $type, 'framework' => 'aida', 'language' => 'id-ID', 'provider' => $provider,
+        'type' => $type, 'framework' => $framework, 'language' => 'id-ID', 'provider' => $provider,
         'cta_source' => isset($_POST['whatsapp_number']) && trim((string) $_POST['whatsapp_number']) !== '' ? 'whatsapp' : 'url',
         'whatsapp_number' => sanitize_text_field($_POST['whatsapp_number'] ?? ''),
         'brand_link' => 'landing', 'cta' => '',
@@ -220,7 +223,7 @@ add_action('admin_post_lpseo_wizard_step1', function () {
     // Always have keyword intelligence before outlining/writing copy, even if JS is unavailable.
     $intel = lpseo_keyword_intel([
         'keyword' => $keyword_value, 'market' => $market_value,
-        'type' => $type, 'framework' => 'aida', 'language' => 'id-ID',
+        'type' => $type, 'framework' => $framework, 'language' => 'id-ID',
     ], $wizard_settings);
     foreach (['semantic_keywords', 'entities', 'lp_outline', 'support_outline'] as $intel_key) {
         $posted = isset($_POST[$intel_key]) && is_string($_POST[$intel_key]) ? sanitize_textarea_field($_POST[$intel_key]) : '';
@@ -449,6 +452,12 @@ function lpseo_wizard_page() {
         echo '<p class="lpseo-duplicate-warning" role="alert" aria-live="polite"></p>';
         echo '<p><label>Kota <input type="text" name="market" class="regular-text" required placeholder="Solo"></label></p>';
         echo '<p><label>Jenis <select name="type"><option value="service">Jasa</option><option value="digital">Produk digital</option><option value="physical">Produk fisik</option><option value="amazon">Amazon</option></select></label></p>';
+        echo '<p><label>Framework konten <select name="framework">';
+        $selected_framework = (string) (lpseo_settings()['default_framework'] ?? 'aida');
+        foreach ((function_exists('lpseo_framework_options') ? lpseo_framework_options() : ['aida' => 'AIDA']) as $framework_key => $framework_label) {
+            echo '<option value="' . esc_attr($framework_key) . '"' . selected($framework_key, $selected_framework, false) . '>' . esc_html($framework_label) . '</option>';
+        }
+        echo '</select> <span class="lpseo-hint">Kerangka ini memengaruhi outline dan urutan copy LP.</span></label></p>';
         echo '<p><label>Nomor WhatsApp (opsional) <input type="text" name="whatsapp_number" class="regular-text" placeholder="08123456789"></label></p>';
         echo '<p><label>Ringkasan penawaran (opsional) <textarea name="offer" rows="3" class="large-text"></textarea></label></p>';
         echo '<fieldset class="lpseo-local-facts"><legend>Data pembeda (wajib diisi agar setiap minisite unik)</legend>';

@@ -115,7 +115,7 @@ $expected = ['service' => 'process', 'digital' => 'delivery', 'physical' => 'spe
 $requests = 0;
 $bad_response = false;
 foreach ($expected as $type => $module) {
-    foreach (['aida', 'pas', 'fab'] as $framework) {
+    foreach (['aida', 'pas', 'fab', 'local_authority', 'lead_gen', 'product_showcase', 'silo_hub'] as $framework) {
         foreach (['id-ID', 'en-US'] as $language) {
             $provider = $language === 'id-ID' ? 'gemini' : 'router';
             $brief = $base + compact('type', 'framework', 'language', 'provider');
@@ -125,8 +125,9 @@ foreach ($expected as $type => $module) {
                 throw new RuntimeException("Module: $type/$framework/$language found=" . implode(',', $foundIds[1]) . ' result=' . substr(is_string($result) ? $result : '', 0, 200));
             }
             expect(strpos($result, '<script>') === false, 'AI HTML escaped');
-            expect((strpos($result, 'id="lpseo-problem"') !== false) === ($framework === 'pas'), 'PAS modules');
-            expect((strpos($result, 'id="lpseo-advantages"') !== false) === ($framework === 'fab'), 'FAB modules');
+            expect((strpos($result, 'id="lpseo-problem"') !== false) === in_array($framework, ['pas', 'lead_gen'], true), 'Problem framework modules');
+            expect((strpos($result, 'id="lpseo-advantages"') !== false) === in_array($framework, ['fab', 'product_showcase'], true), 'Feature framework modules');
+            expect((strpos($result, 'id="lpseo-proof"') !== false) === in_array($framework, ['local_authority', 'lead_gen', 'silo_hub'], true), 'Authority framework modules');
             expect((strpos($result, 'id="lpseo-pricing"') !== false) === ($type !== 'amazon'), 'Pricing rules');
             expect(strpos($result, lpseo_category($type)['cta'][$language === 'en-US' ? 1 : 0]) !== false, 'Localized CTA');
             expect($context['market'] === 'Solo' && $context['global_brief'] === 'Global fixture', 'Generation context');
@@ -137,12 +138,12 @@ foreach ($expected as $type => $module) {
             }
         }
     }
-    echo strtoupper($type), " OK (3 frameworks × 2 languages)\n";
+    echo strtoupper($type), " OK (7 frameworks × 2 languages)\n";
 }
 expect(is_wp_error(lpseo_amazon_products('Bad | https://amazon.com.example.org/ | Fact')), 'Reject invalid Amazon host');
 expect(count(lpseo_amazon_products($base['category_facts']['catalog'])) === 2, 'Parse curated Amazon products');
 $brief['category_facts']['catalog'] = '';
-expect(is_wp_error(lpseo_generate_page($brief, $settings)) && $requests === 48, 'Missing catalog blocks API call');
+expect(is_wp_error(lpseo_generate_page($brief, $settings)) && $requests === 112, 'Missing catalog blocks API call');
 $brief['type'] = 'physical';
 unset($brief['category_facts']['care'], $brief['category_facts']['shipping']);
 $optional_plan = lpseo_section_plan($brief);

@@ -74,6 +74,25 @@ function lpseo_category($type) {
     return $categories[$type] ?? $categories['service'];
 }
 
+/** Content frameworks selectable per LP. The renderer remains deterministic. */
+function lpseo_frameworks() {
+    return [
+        'aida' => ['label' => 'AIDA — perhatian sampai tindakan', 'description' => 'Alur umum: Attention, Interest, Desire, Action.'],
+        'pas' => ['label' => 'PAS — masalah sampai solusi', 'description' => 'Cocok untuk menonjolkan masalah yang ingin diselesaikan.'],
+        'fab' => ['label' => 'FAB — fitur sampai manfaat', 'description' => 'Cocok untuk produk dengan fitur dan keunggulan jelas.'],
+        'local_authority' => ['label' => 'Local Service Authority', 'description' => 'Jasa lokal: wilayah, layanan, proses, bukti, paket, dan FAQ.'],
+        'lead_gen' => ['label' => 'Lead Generation', 'description' => 'Fokus pada inquiry dengan CTA dan form di momen penting.'],
+        'product_showcase' => ['label' => 'Product Showcase', 'description' => 'Produk fisik/digital: fitur, benefit, paket, dan cara memakai.'],
+        'silo_hub' => ['label' => 'SEO Silo Hub', 'description' => 'LP sebagai pusat layanan dengan artikel TOFU, MOFU, dan BOFU.'],
+    ];
+}
+
+function lpseo_framework_options() {
+    $options = [];
+    foreach (lpseo_frameworks() as $key => $framework) { $options[$key] = $framework['label']; }
+    return $options;
+}
+
 function lpseo_amazon_products($catalog) {
     $products = [];
     if (!is_string($catalog)) {
@@ -107,7 +126,7 @@ function lpseo_section_plan(array $brief) {
     $category_facts = isset($brief['category_facts']) && is_array($brief['category_facts']) ? $brief['category_facts'] : [];
     $category = lpseo_category($type);
     $sections = ['hero' => 'Open with a clear value proposition'];
-    if ($framework === 'pas') {
+    if ($framework === 'pas' || $framework === 'lead_gen') {
         $sections['problem'] = 'Describe the relevant customer problem';
         $sections['impact'] = 'Explain the consequences without exaggeration';
     }
@@ -117,8 +136,11 @@ function lpseo_section_plan(array $brief) {
             $sections[$key] = $instruction;
         }
     }
-    if ($framework === 'fab') {
+    if ($framework === 'fab' || $framework === 'product_showcase') {
         $sections['advantages'] = 'Connect verified features to concrete practical advantages';
+    }
+    if (in_array($framework, ['local_authority', 'lead_gen', 'silo_hub'], true)) {
+        $sections['proof'] = 'Present verifiable proof, local context, or decision criteria';
     }
     $sections['benefits'] = 'Present benefits tied to the supplied facts';
     if ($type !== 'amazon') {
@@ -128,4 +150,3 @@ function lpseo_section_plan(array $brief) {
     $sections['contact'] = 'Describe the next step without inventing contact details or links';
     return $sections;
 }
-

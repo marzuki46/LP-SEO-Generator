@@ -25,7 +25,7 @@ function lpseo_fields() {
         'type' => ['Jenis penawaran', [
             'service' => 'Jasa', 'digital' => 'Produk digital', 'physical' => 'Produk fisik', 'amazon' => 'Afiliasi Amazon',
         ]],
-        'framework' => ['Framework', ['aida' => 'AIDA', 'pas' => 'PAS', 'fab' => 'FAB']],
+        'framework' => ['Framework konten', function_exists('lpseo_framework_options') ? lpseo_framework_options() : ['aida' => 'AIDA']],
         'language' => ['Bahasa', ['id-ID' => 'Indonesia', 'en-US' => 'English (US)']],
         'provider' => ['Provider AI', ['gemini' => 'Gemini', 'router' => '9Router']],
         'brand_link' => ['Tujuan tautan brand dalam artikel', ['landing' => 'LP ini']],
@@ -178,6 +178,13 @@ function lpseo_dashboard() {
     $total = count($pages);
     echo '<div class="wrap lpseo-admin"><h1>' . esc_html('Dashboard LP SEO Generator') . '</h1>';
     echo '<p class="lpseo-admin-intro">' . esc_html('Kelola minisite jasa, produk digital, produk fisik, dan afiliasi Amazon—dari brief, AI draft, review versi, SEO, hingga kesiapan CSP.') . '</p>';
+    if (function_exists('lpseo_frameworks')) {
+        echo '<section class="lpseo-dashboard-card"><h2>' . esc_html('Framework LP tersedia') . '</h2><p>' . esc_html('Pilih kerangka copy saat membuat LP. Kerangka menentukan sudut pesan dan urutan section; HTML tetap dirender oleh template aman plugin.') . '</p><div class="lpseo-framework-grid">';
+        foreach (lpseo_frameworks() as $framework) {
+            echo '<article><strong>' . esc_html($framework['label']) . '</strong><span>' . esc_html($framework['description']) . '</span></article>';
+        }
+        echo '</div><p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-settings')) . '">' . esc_html('Atur default framework') . '</a> <a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) . '">' . esc_html('Buat LP dengan framework') . '</a></p></section>';
+    }
     echo '<p class="lpseo-hint">' . esc_html('Cara pakai: Buat Landing Page → isi data/brief → Simpan → klik Generate LP pada Daftar LP atau panel editor. AI yang menulis seluruh copy LP; Anda cukup memeriksa, menyetujui, dan menerbitkan.') . '</p>';
     echo '<p class="lpseo-admin-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create')) .
         '">' . esc_html('Buat Landing Page') . '</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-pages')) .
@@ -803,7 +810,7 @@ add_action('admin_init', function () {
         $old = lpseo_settings();
         // Start from saved settings: only fields rendered on the active tab are
         // submitted, so all other tabs must survive a save untouched.
-        $settings = $old;
+    $settings = $old;
         $has = static function ($key) use ($input) { return array_key_exists($key, $input); };
         $text = static function ($key) use ($input, $settings, $has) {
             return $has($key) && is_string($input[$key]) ? sanitize_text_field($input[$key]) : ($settings[$key] ?? '');
@@ -811,6 +818,8 @@ add_action('admin_init', function () {
         $area = static function ($key) use ($input, $settings, $has) {
             return $has($key) && is_string($input[$key]) ? sanitize_textarea_field($input[$key]) : ($settings[$key] ?? '');
         };
+        $framework = $has('default_framework') ? sanitize_key((string) $input['default_framework']) : ($settings['default_framework'] ?? 'aida');
+        $settings['default_framework'] = function_exists('lpseo_frameworks') && isset(lpseo_frameworks()[$framework]) ? $framework : 'aida';
         $bool = static function ($key, $default = 0) use ($input, $settings, $has) {
             if ($has($key)) { return absint($input[$key]) ? 1 : 0; }
             return array_key_exists($key, $settings) ? ((int) $settings[$key] ? 1 : 0) : $default;
@@ -898,6 +907,7 @@ function lpseo_settings_page() {
     echo '<table class="form-table lpseo-settings-table" role="presentation">';
     $fields = [
         'theme' => ['Tampilan LP default', ['light' => 'Terang (light)', 'dark' => 'Gelap (dark)']],
+        'default_framework' => ['Framework konten default untuk LP baru', function_exists('lpseo_framework_options') ? lpseo_framework_options() : ['aida' => 'AIDA']],
         'bg_color' => ['Warna latar LP', 'color'], 'text_color' => ['Warna teks LP', 'color'],
         'accent_color' => ['Warna aksen / CTA LP', 'color'],
         'keyword_prompt' => ['Prompt riset keyword & outline (dipakai AI)', 'textarea'],

@@ -1,9 +1,9 @@
 {
-  "version": "0.5.9",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.5.9/lp-seo-generator-0.5.9.zip",
+  "version": "0.6.0",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.0/lp-seo-generator-0.6.0.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Shell LP diselaraskan dengan struktur referensi: hero, layanan, paket, blog, wilayah, FAQ, inquiry, dan footer.</li><li>CTA inquiry otomatis tersedia ketika belum ada URL WhatsApp manual.</li></ul>"
+  "changelog": "<ul><li>Framework LP kini dapat dipilih per halaman: AIDA, PAS, FAB, Local Service Authority, Lead Generation, Product Showcase, dan SEO Silo Hub.</li><li>Ditambahkan pengaturan default, selector wizard, katalog Dashboard, dan section plan yang mengikuti framework.</li></ul>"
 }

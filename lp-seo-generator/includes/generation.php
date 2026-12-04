@@ -1070,7 +1070,8 @@ function lpseo_generate_page(array $brief, array $settings) {
         $type = 'service';
     }
     $framework = isset($brief['framework']) && is_string($brief['framework']) ? $brief['framework'] : 'aida';
-    if (!in_array($framework, ['aida', 'pas', 'fab'], true)) {
+    $frameworks = function_exists('lpseo_frameworks') ? lpseo_frameworks() : ['aida' => []];
+    if (!isset($frameworks[$framework])) {
         $framework = 'aida';
     }
     $language = ($brief['language'] ?? 'id-ID') === 'en-US' ? 'en-US' : 'id-ID';
@@ -1319,7 +1320,7 @@ function lpseo_suggest_brief(array $brief, array $settings, $post_title = '') {
         'Suggested keys (all optional, use empty string when unknown): ' .
         'keyword (target keyword), market (city/market, empty if unknown), brand (empty if unknown), ' .
         'offer (concise verifiable scope; do NOT invent specifics), type (one of service,digital,physical,amazon; keep supplied type), ' .
-        'framework (one of aida,pas,fab), seo_title, seo_description, ' .
+        'framework (one of the configured content frameworks), seo_title, seo_description, ' .
         'semantic_keywords, entities, lp_outline and support_outline (newline-separated keyword research and section/topic outlines; ' .
         'always derive them from the supplied keyword and market), ' .
         'and category_fields (object mapping each supplied category_field_keys key to a short suggestion or empty string), ' .
@@ -1357,7 +1358,7 @@ function lpseo_sanitize_suggestion(array $doc, $type, array $category_keys, $lan
         'support_outline' => sanitize_textarea_field($pick($doc['support_outline'] ?? '')),
         'type' => $type,
         'language' => $language === 'en-US' ? 'en-US' : 'id-ID',
-        'framework' => in_array($doc['framework'] ?? '', ['aida', 'pas', 'fab'], true) ? $doc['framework'] : '',
+        'framework' => function_exists('lpseo_frameworks') && isset(lpseo_frameworks()[$doc['framework'] ?? '']) ? $doc['framework'] : '',
         'category_fields' => [],
         'local_facts' => [],
     ];

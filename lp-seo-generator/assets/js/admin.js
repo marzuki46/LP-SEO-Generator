@@ -116,16 +116,17 @@
                     .then(function (res) {
                         genBtn.disabled = false;
                         if (!res || !res.success || !res.data) {
-                            if (genStatus) { genStatus.textContent = 'Gagal memuat riset AI.'; }
+                            var errMsg = res && res.data && res.data.message ? res.data.message : 'Gagal memuat riset AI.';
+                            if (genStatus) { genStatus.textContent = errMsg; }
                             return;
                         }
                         applyIntel(res.data);
                         renderIntent(res.data.keyword_intent);
-                        if (genStatus) { genStatus.textContent = '✅ Riset AI berhasil (entitas, semantic, outline & intent diperbarui).'; }
+                        if (genStatus) { genStatus.textContent = '✅ Riset AI berhasil diperbarui.'; }
                     })
-                    .catch(function () {
+                    .catch(function (err) {
                         genBtn.disabled = false;
-                        if (genStatus) { genStatus.textContent = 'Koneksi gagal.'; }
+                        if (genStatus) { genStatus.textContent = 'Koneksi AJAX gagal.'; }
                     });
             });
         }

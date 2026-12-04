@@ -572,39 +572,65 @@ function lpseo_posts_page() {
     $requested = isset($_GET['lp_id']) ? absint($_GET['lp_id']) : 0;
     $category = isset($_GET['kategori']) ? sanitize_key((string) $_GET['kategori']) : '';
     echo '<div class="wrap lpseo-admin lpseo-posts-page"><h1>Post Support</h1>';
-    echo '<p class="lpseo-admin-intro">Pilih LP untuk melihat dashboard support content. Di halaman ini Anda bisa membuat, menjadwalkan, menerbitkan, mengedit, dan menghapus artikel.</p>';
+    echo '<p class="lpseo-admin-intro">Daftar LP ditampilkan sebagai tabel dengan pencarian dan filter. Klik Buka Dashboard untuk mengelola support content LP tersebut.</p>';
     if (isset($_GET['created'])) { echo '<p class="lpseo-notice" role="status">Artikel baru dibuat.</p>'; }
     $pages = lpseo_managed_pages();
     if ($requested === 0 && $pages) { $requested = (int) $pages[0]->ID; }
-    echo '<nav class="lpseo-settings-tabs" aria-label="Kategori bisnis">';
-    echo '<a class="' . esc_attr($category === '' ? 'active' : '') . '" href="' . esc_url(admin_url('admin.php?page=lpseo-posts')) . '">Semua kategori</a>';
-    foreach ((function_exists('lpseo_business_categories') ? lpseo_business_categories() : []) as $cat_slug => $cat_def) {
-        echo '<a class="' . esc_attr($category === $cat_slug ? 'active' : '') . '" href="' . esc_url(add_query_arg(['page' => 'lpseo-posts', 'kategori' => $cat_slug], admin_url('admin.php'))) . '">' . esc_html($cat_def['label']) . '</a>';
-    }
-    echo '</nav>';
-    if ($category !== '') {
-        $pages = array_values(array_filter($pages, static function ($p) use ($category) {
-            $b = get_post_meta($p->ID, '_lpseo_brief', true);
+    if ($requested && !get_post($requested)) { $requested = 0; }
+    $page = $requested ? get_post($requested) : null;
+    if (!$page) {
+        $categories = function_exists('lpseo_business_categories') ? lpseo_business_categories() : [];
+        echo '<form method="get" action="' . esc_url(admin_url('admin.php')) . '" class="lpseo-filters"><input type="hidden" name="page" value="lpseo-posts">';
+        echo '<label>Cari LP <input type="search" name="s" value="' . esc_attr(isset($_GET['s']) ? sanitize_text_field(wp_unslash($_GET['s'])) : '') . '" placeholder="jasa pembuatan website solo"></label>';
+        echo '<label>Kategori <select name="kategori"><option value="">Semua kategori</option>';
+        foreach ($categories as $cat_slug => $cat_def) {
+            echo '<option value="' . esc_attr($cat_slug) . '"' . selected($cat_slug, $category, false) . '>' . esc_html($cat_def['label']) . '</option>';
+        }
+        echo '</select></label>';
+        submit_button('Filter', 'secondary', '', false);
+        echo '</form>';
+        $search = isset($_GET['s']) ? sanitize_text_field(wp_unslash($_GET['s'])) : '';
+        if ($search !== '' || $category !== '') {
+            $pages = array_values(array_filter($pages, static function ($p) use ($search, $category) {
+                $b = get_post_meta($p->ID, '_lpseo_brief', true);
+                $b = is_array($b) ? $b : [];
+                $haystack = strtolower($p->post_title . ' ' . ($b['keyword'] ?? '') . ' ' . ($b['market'] ?? ''));
+                if ($search !== '' && strpos($haystack, strtolower($search)) === false) { return false; }
+                if ($category === '') { return true; }
+                $cat = $b['business_category'] ?? '';
+                if ($cat === '' && !empty($b['keyword'])) {
+                    $cat = function_exists('lpseo_business_category') ? lpseo_business_category($b['keyword'], $b['type'] ?? 'service') : 'jasa';
+                }
+                return $cat === $category;
+            }));
+        }
+        echo '<table class="widefat striped"><thead><tr><th>LP</th><th>Kategori</th><th>Pasar</th><th>Artikel</th><th>Aksi</th></tr></thead><tbody>';
+        if (!$pages) { echo '<tr><td colspan="5">Belum ada LP yang cocok.</td></tr>'; }
+        foreach ($pages as $lp) {
+            $b = get_post_meta($lp->ID, '_lpseo_brief', true);
             $b = is_array($b) ? $b : [];
-            $cat = $b['business_category'] ?? 'jasa';
+            $cat = $b['business_category'] ?? '';
             if ($cat === '' && !empty($b['keyword'])) {
                 $cat = function_exists('lpseo_business_category') ? lpseo_business_category($b['keyword'], $b['type'] ?? 'service') : 'jasa';
             }
-            return $cat === $category;
-        }));
+            $count = count((array) get_posts([
+                'post_type' => 'post', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids',
+                'suppress_filters' => true,
+                'meta_query' => [['key' => '_lpseo_lp_post_id', 'value' => (int) $lp->ID, 'compare' => '=', 'type' => 'NUMERIC']],
+            ]));
+            echo '<tr><td><strong>' . esc_html($lp->post_title) . '</strong></td><td>' . esc_html($categories[$cat]['label'] ?? ucfirst($cat)) . '</td><td>' . esc_html($b['market'] ?? '') . '</td><td>' . $count . '</td><td>';
+            echo '<a class="button button-primary" href="' . esc_url(add_query_arg(['page' => 'lpseo-posts', 'lp_id' => $lp->ID], admin_url('admin.php'))) . '">Buka Dashboard</a> ';
+            echo '<a class="button" href="' . esc_url(get_permalink($lp->ID)) . '">Lihat LP</a>';
+            echo '</td></tr>';
+        }
+        echo '</tbody></table></div>';
+        return;
     }
-    echo '<nav class="lpseo-settings-tabs" aria-label="LP">';
-    foreach ($pages as $page) {
-        echo '<a class="' . esc_attr($requested === (int) $page->ID ? 'active' : '') . '" href="' . esc_url(add_query_arg(['page' => 'lpseo-posts', 'lp_id' => $page->ID, 'kategori' => $category], admin_url('admin.php'))) . '">' . esc_html($page->post_title) . '</a>';
-    }
-    echo '</nav>';
-    if ($requested && !get_post($requested)) { $requested = $pages ? (int) $pages[0]->ID : 0; }
-    $page = get_post($requested);
-    if (!$page) { echo '<p>Belum ada LP.</p></div>'; return; }
     $brief = get_post_meta($page->ID, '_lpseo_brief', true);
     $brief = is_array($brief) ? $brief : [];
     $cat_key = $brief['business_category'] ?? 'jasa';
     $categories = function_exists('lpseo_business_categories') ? lpseo_business_categories() : [];
+    echo '<p><a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-posts')) . '">← Semua LP</a></p>';
     echo '<section class="lpseo-post-group"><h2>' . esc_html($page->post_title) . '</h2>';
     echo '<p class="lpseo-hint">Kategori: ' . esc_html($categories[$cat_key]['label'] ?? ucfirst($cat_key)) . ' · ' . esc_html($brief['keyword'] ?? '') . '</p>';
     echo '<p><a class="button button-primary" href="' . esc_url(lpseo_topics_url($page->ID)) . '">Dashboard support content</a> <a class="button" href="' . esc_url(get_permalink($page->ID)) . '">Lihat LP</a></p>';

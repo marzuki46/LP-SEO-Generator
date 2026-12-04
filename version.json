@@ -1,9 +1,9 @@
 {
-  "version": "0.7.3",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.3/lp-seo-generator-0.7.3.zip",
+  "version": "0.7.4",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.4/lp-seo-generator-0.7.4.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Otomasi topik, pemahaman keyword, konten, dan gambar kini bisa diaktifkan atau dinonaktifkan.</li><li>Halaman Post Support memiliki filter kategori/LP serta CRUD artikel lengkap.</li></ul>"
+  "changelog": "<ul><li>Daftar LP pada Post Support kini berupa tabel dengan pencarian dan filter kategori.</li><li>Tombol Buka Dashboard membuka halaman support content khusus LP tersebut.</li></ul>"
 }

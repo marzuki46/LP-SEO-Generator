@@ -5,5 +5,5 @@
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  \"changelog\": \"<ul><li>Menambahkan tombol \"✨ Generate riset AI\" persis di sebelah input Keyword target untuk menghasilkan entitas, semantic keyword, dan outline on-demand.</li></ul>\"
+  "changelog": "<ul><li>Menambahkan tombol Generate riset AI persis di sebelah input Keyword target untuk menghasilkan entitas, semantic keyword, dan outline on-demand.</li></ul>"
 }

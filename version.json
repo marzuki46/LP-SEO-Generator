@@ -1,9 +1,9 @@
 {
-  "version": "0.7.0",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.0/lp-seo-generator-0.7.0.zip",
+  "version": "0.7.1",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.1/lp-seo-generator-0.7.1.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Memperbaiki duplikasi keyword seperti nama kota yang diulang dua kali pada BRIEF_JSON.</li><li>Prompt Inspector dan generator LP dipastikan memakai builder prompt yang sama, termasuk aturan anti-slop.</li></ul>"
+  "changelog": "<ul><li>Tab kategori bisnis kini memakai gaya tab yang sama dengan halaman Pengaturan.</li><li>Marker patch CSS yang tersisa dibersihkan.</li></ul>"
 }

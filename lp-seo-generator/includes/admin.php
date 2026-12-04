@@ -480,10 +480,10 @@ function lpseo_businesses_page() {
     echo '<div class="wrap lpseo-admin lpseo-business-page"><h1>Kategori Bisnis</h1>';
     echo '<p class="lpseo-admin-intro">Pilih kategori bisnis untuk melihat penawaran, contoh keyword, dan cara AI memahami niat pencari. Setiap kategori bisa langsung dipakai membuat LP.</p>';
     if (isset($_GET['saved'])) { echo '<p class="lpseo-notice" role="status">Penawaran disimpan.</p>'; }
-    echo '<nav class="lpseo-business-tabs" aria-label="Kategori bisnis">';
+    echo '<nav class="lpseo-settings-tabs" aria-label="Kategori bisnis">';
     foreach ($categories as $key => $category) {
         $url = add_query_arg(['page' => 'lpseo-businesses', 'kategori' => $key], admin_url('admin.php'));
-        echo '<a class="' . esc_attr($active === $key ? 'current' : '') . '" href="' . esc_url($url) . '">' . esc_html($category['label']) . '</a>';
+        echo '<a class="' . esc_attr($active === $key ? 'active' : '') . '" href="' . esc_url($url) . '"' . ($active === $key ? ' aria-current="page"' : '') . '>' . esc_html($category['label']) . '</a>';
     }
     echo '</nav>';
     if ($active === '') {

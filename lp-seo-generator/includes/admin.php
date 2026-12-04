@@ -425,7 +425,7 @@ function lpseo_frameworks_page() {
     echo '</div></section></div>';
     $preview_prompt = function_exists('lpseo_page_prompt_preview')
         ? lpseo_page_prompt_preview('Jasa Pembuatan Website di Solo', 'Solo', $key, 'service') : 'Prompt belum tersedia.';
-    echo '<details class="lpseo-prompt-inspector" open><summary><strong>Prompt Inspector — contoh: Jasa Pembuatan Website di Solo</strong></summary><p class="lpseo-hint">Ini adalah prompt instruksi yang dikirim ke provider AI. API key tidak ditampilkan. Nilai BRIEF_JSON menunjukkan konteks yang ikut dikirim.</p><button type="button" class="button" id="lpseo-copy-prompt">Salin prompt</button> <span class="lpseo-hint" id="lpseo-copy-prompt-status" role="status" aria-live="polite"></span><textarea id="lpseo-prompt-preview" readonly rows="24" aria-label="Prompt yang dikirim ke AI">' . esc_textarea($preview_prompt) . '</textarea></details>';
+    echo '<details class="lpseo-prompt-inspector" open><summary><strong>Prompt Inspector — contoh: Jasa Pembuatan Website di Solo</strong></summary><p class="lpseo-hint">Ini adalah prompt instruksi yang dikirim ke provider AI. API key tidak ditampilkan. Aturan anti-slop diambil dari panduan penulisan anti-AI terbuka dan dapat dimatikan di Pengaturan.</p><button type="button" class="button" id="lpseo-copy-prompt">Salin prompt</button> <span class="lpseo-hint" id="lpseo-copy-prompt-status" role="status" aria-live="polite"></span><textarea id="lpseo-prompt-preview" readonly rows="24" aria-label="Prompt yang dikirim ke AI">' . esc_textarea($preview_prompt) . '</textarea></details>';
     echo '<div class="lpseo-framework-actions"><a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=lpseo-create&framework=' . rawurlencode($key))) . '">Mulai pipeline dengan framework ini</a> <a class="button" href="' . esc_url(admin_url('admin.php?page=lpseo-dashboard')) . '">Kembali ke Dashboard</a></div></div>';
     echo '<script>(function(){var s=document.getElementById("lpseo-framework-select");if(s){s.addEventListener("change",function(){window.location.href="' . esc_url(admin_url('admin.php?page=lpseo-frameworks')) . '&framework="+encodeURIComponent(s.value);});}var b=document.getElementById("lpseo-copy-prompt"),t=document.getElementById("lpseo-prompt-preview"),m=document.getElementById("lpseo-copy-prompt-status");if(b&&t){b.addEventListener("click",function(){t.select();if(navigator.clipboard){navigator.clipboard.writeText(t.value);}else{document.execCommand("copy");}if(m){m.textContent="Prompt disalin.";}});}})();</script>';
 }
@@ -1030,7 +1030,7 @@ add_action('admin_init', function () {
         $settings['inquiry_language'] = in_array($language, ['auto', 'id-ID', 'en-US'], true) ? $language : 'auto';
         $geo = $has('inquiry_geo_provider') ? sanitize_key($input['inquiry_geo_provider']) : ($settings['inquiry_geo_provider'] ?? 'auto');
         $settings['inquiry_geo_provider'] = in_array($geo, ['auto', 'cloudflare', 'ipapi', 'none'], true) ? $geo : 'auto';
-        foreach (['inquiry_enabled' => 1, 'inquiry_trust_cf' => 0, 'turnstile_enabled' => 0, 'schedule_enabled' => 0] as $key => $default) {
+        foreach (['inquiry_enabled' => 1, 'inquiry_trust_cf' => 0, 'turnstile_enabled' => 0, 'schedule_enabled' => 0, 'antislop_enabled' => 1] as $key => $default) {
             $settings[$key] = $bool($key, $default);
         }
         $new_secret = $text('turnstile_secret_key');
@@ -1085,6 +1085,7 @@ function lpseo_settings_page() {
     $fields = [
         'theme' => ['Tampilan LP default', ['light' => 'Terang (light)', 'dark' => 'Gelap (dark)']],
         'default_framework' => ['Framework konten default untuk LP baru', function_exists('lpseo_framework_options') ? lpseo_framework_options() : ['aida' => 'AIDA']],
+        'antislop_enabled' => ['Anti-slop writing rules pada prompt AI', ['1' => 'Aktif', '0' => 'Nonaktif']],
         'bg_color' => ['Warna latar LP', 'color'], 'text_color' => ['Warna teks LP', 'color'],
         'accent_color' => ['Warna aksen / CTA LP', 'color'],
         'keyword_prompt' => ['Prompt riset keyword & outline (dipakai AI)', 'textarea'],
@@ -1136,7 +1137,7 @@ function lpseo_settings_page() {
         'amazon_affiliate_tag' => ['Kode afiliasi Amazon (tag)', 'text'],
     ];
     $tab_map = [
-        'umum' => ['theme', 'bg_color', 'text_color', 'accent_color', 'brand', 'brief', 'brands', 'default_price_cards', 'master_offers'],
+        'umum' => ['theme', 'bg_color', 'text_color', 'accent_color', 'brand', 'brief', 'brands', 'default_price_cards', 'master_offers', 'antislop_enabled'],
         'ai' => ['gemini_model', 'gemini_key', 'router_url', 'router_model', 'router_key', 'image_model', 'image_size'],
         'keyword' => ['keyword_prompt', 'semantic_keywords', 'entities', 'schedule_enabled', 'posts_per_day'],
         'inquiry' => array_values(array_filter(array_keys($fields), static function ($key) {

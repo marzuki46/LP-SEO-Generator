@@ -1,9 +1,9 @@
 {
-  "version": "0.6.8",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.8/lp-seo-generator-0.6.8.zip",
+  "version": "0.6.9",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.6.9/lp-seo-generator-0.6.9.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Input master penawaran kini memakai field berlabel, bukan format pipe yang membingungkan.</li><li>Nomor WhatsApp ditambahkan ke setiap penawaran dan otomatis mengisi CTA LP.</li></ul>"
+  "changelog": "<ul><li>Aturan anti-slop diambil dari panduan penulisan anti-AI terbuka dan disuntikkan ke prompt generator LP.</li><li>Tersedia pengaturan aktif/nonaktif dan aturan terlihat di Prompt Inspector.</li></ul>"
 }

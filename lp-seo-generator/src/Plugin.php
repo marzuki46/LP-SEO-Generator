@@ -18,6 +18,7 @@ final class Plugin
         // files delegate to them and keep the public function API stable.
         require_once $root . '/includes/categories.php';
         require_once $root . '/includes/regions.php';
+        require_once $root . '/includes/anti-slop.php';
         require_once $root . '/includes/generation.php';
         require_once $root . '/includes/support.php';
         require_once $root . '/includes/inquiry.php';

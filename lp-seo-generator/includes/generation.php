@@ -1274,6 +1274,8 @@ function lpseo_generate_page(array $brief, array $settings) {
 
 /** Build the exact page-generation instruction used by the configured provider. */
 function lpseo_build_page_prompt(array $context, array $plan) {
+    $settings = function_exists('lpseo_settings') ? lpseo_settings() : [];
+    $use_antislop = !array_key_exists('antislop_enabled', $settings) || (int) $settings['antislop_enabled'] === 1;
     return 'Write a CONVERSION LANDING PAGE — never a blog article — from the supplied brief. ' .
         'Return only a JSON object; every requested section key maps to {heading, paragraphs[], bullets[], items[]}. ' .
         'For the faq section, items must be 6-8 objects {title: question, description: answer}. ' .
@@ -1288,7 +1290,9 @@ function lpseo_build_page_prompt(array $context, array $plan) {
         'Rules: paragraphs max ' . \LPSEO\Generation\QualityGate::MAX_PARAGRAPH_WORDS . ' words; no filler sentences; ' .
         'total ' . LPSEO_MIN_WORDS . '-700 words (target ' . LPSEO_TARGET_WORDS . '); benefit-led headings; scannable bullets/cards. ' .
         'Never invent prices, testimonials, certifications, addresses, contact details or results. ' .
-        'If price_cards are supplied, follow them exactly. Plain text only. BRIEF_JSON=' . wp_json_encode($context);
+        'If price_cards are supplied, follow them exactly. Plain text only. ' .
+        ($use_antislop && function_exists('lpseo_antislop_instruction') ? lpseo_antislop_instruction() : '') .
+        'BRIEF_JSON=' . wp_json_encode($context);
 }
 
 /** Prompt Inspector data: same instruction, with a safe sample brief and no API call. */

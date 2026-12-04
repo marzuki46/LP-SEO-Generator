@@ -5,5 +5,5 @@
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  \"changelog\": \"<ul><li>Form Kategori Bisnis ditata ulang menjadi 2 kolom yang proporsional.</li></ul>\"
+  "changelog": "<ul><li>Form Kategori Bisnis ditata ulang menjadi 2 kolom yang proporsional.</li></ul>"
 }

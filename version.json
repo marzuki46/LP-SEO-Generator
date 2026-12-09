@@ -1,9 +1,9 @@
 {
-  "version": "0.7.14",
-  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.14/lp-seo-generator-0.7.14.zip",
+  "version": "0.7.15",
+  "package": "https://github.com/marzuki46/LP-SEO-Generator/releases/download/v0.7.15/lp-seo-generator-0.7.15.zip",
   "homepage": "https://github.com/marzuki46/LP-SEO-Generator",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "<ul><li>Mengosongkan entitas & outline otomatis saat mengetik keyword, sehingga murni diisi on-demand via tombol Generate riset AI.</li></ul>"
+  "changelog": "<ul><li>Menambahkan modul WebMCP (.well-known / llms.txt / okf / pricing.md) agar AI agent dan autonomous crawler dapat membaca struktur situs dan master penawaran dengan mudah.</li></ul>"
 }
